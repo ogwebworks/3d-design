@@ -19,3 +19,7 @@ assets/DOWNLOADED_CREDITS.md
 # local download bundle (a copy of the repo itself)
 meridian_wilshire_project.zip
 assets/models/
+
+# Twinmotion / FBX exports (regenerate with blender/export_twinmotion.py)
+export/
+blosm_cache/

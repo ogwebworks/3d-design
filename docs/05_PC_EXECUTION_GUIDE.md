@@ -276,6 +276,10 @@ Custom domain: buy one (e.g. themeridianwilshire.com, after checking it's not so
 | **Twinmotion / D5 Render / Lumion** | ★★★★ | Fast presentations, packaged tours | Free tiers / licences vary | If you prefer a click-based workflow over scripting |
 | **Matterport-style** | Only for real built spaces | — | — | After construction |
 
+> **For photoreal results**, follow **docs/07_PHOTOREAL_HYBRID.md**: real LA from Google 3D Tiles
+> (`integrate_google_tiles.py`), Twinmotion import (`export_twinmotion.py`) and the AI finishing pass
+> (`render_views.py -- aipass`).
+
 **Recommended combination:** real-time exterior and floor picker (built) + 360° tours of each unit type and amenity
 (built) + a hero film. Then add a Gaussian-splat free-roam for Unit A and the penthouse as a "wow" feature.
 
