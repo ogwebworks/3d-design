@@ -1,0 +1,12 @@
+# Blender
+blender/out/
+*.blend1
+*.blend@
+# renders (large) - keep them outside git or use Git LFS
+renders/
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/
+__pycache__/

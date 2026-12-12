@@ -1,0 +1,142 @@
+{
+  "_comment": "SINGLE SOURCE OF TRUTH. Every image prompt, every Blender script and the web viewer read these numbers. Units: metres. Axes: +X = East, +Y = North, +Z = Up. Origin = centre of tower footprint at street-level finished floor.",
+
+  "project": {
+    "name": "The Meridian Wilshire",
+    "type": "Luxury residential high-rise, 20 storeys, mixed-use podium",
+    "location_description": "Wilshire Boulevard corridor, Westwood / Westside, Los Angeles, California, USA (fictional parcel)",
+    "latitude": 34.0604,
+    "longitude": -118.4430,
+    "utc_offset_hours": -8,
+    "street_frontage": "South facade faces Wilshire Blvd (runs East-West). North facade faces the Santa Monica Mountains / Bel Air hills. Downtown LA skyline is ~20 km to the East. Pacific Ocean ~8 km to the West.",
+    "hero_time_of_day": "Golden hour, late October, 17:45 local, sun azimuth ~250 deg (WSW), elevation ~6 deg"
+  },
+
+  "palette": {
+    "glass_bronze_lowe":     {"hex": "#5B6670", "roughness": 0.03, "note": "Neutral-bronze low-iron insulated glass, 18% outward reflectance"},
+    "champagne_aluminium":   {"hex": "#B8A27A", "roughness": 0.35, "metallic": 1.0, "note": "Anodised champagne-bronze fins, mullions, canopy fascia"},
+    "warm_white_slab":       {"hex": "#E9E4DA", "roughness": 0.55, "note": "Painted concrete slab edge / soffits"},
+    "travertine_podium":     {"hex": "#D8CBB3", "roughness": 0.6,  "note": "Honed Roman travertine, vein-cut, podium cladding L1-L2"},
+    "dark_bronze_metal":     {"hex": "#3A3029", "roughness": 0.4,  "metallic": 1.0, "note": "Storefront frames, entry portal, railing caps"},
+    "clear_rail_glass":      {"hex": "#DCE6E8", "roughness": 0.02, "note": "Frameless low-iron laminated balustrade glass"},
+    "white_oak_floor":       {"hex": "#C9A882", "roughness": 0.45, "note": "European white oak, 230 mm wide planks, matte natural oil"},
+    "calacatta_marble":      {"hex": "#F2EEE8", "roughness": 0.15, "note": "Calacatta Oro, soft gold-grey veining, kitchens & primary baths"},
+    "warm_plaster_walls":    {"hex": "#EFEAE2", "roughness": 0.8,  "note": "Interior walls, warm white (similar to 'Swiss Coffee'-type paint)"},
+    "walnut_millwork":       {"hex": "#5C4033", "roughness": 0.4,  "note": "American walnut veneer cabinetry & wall panelling"},
+    "brushed_brass":         {"hex": "#B08D57", "roughness": 0.3,  "metallic": 1.0, "note": "All plumbing fixtures & hardware: brushed champagne brass"},
+    "pool_tile":             {"hex": "#3E8E9C", "roughness": 0.2,  "note": "Glass mosaic pool interior, teal"},
+    "landscape_green":       {"hex": "#6E7F4E", "note": "Olive / agave / fan-palm drought-tolerant planting"}
+  },
+
+  "site": {
+    "parcel_size": [90, 70],
+    "wilshire_road_width": 30,
+    "sidewalk_width": 5,
+    "road_centerline_y": -45,
+    "street_trees": "Mexican fan palms (Washingtonia robusta) at 12 m spacing along Wilshire, 18-22 m tall",
+    "entry_trees": "Multi-trunk olive trees (Olea europaea) in travertine planters at entry",
+    "planting": "Agave attenuata, Senecio mandraliscae, Lomandra, Dymondia ground cover, decomposed-granite paths"
+  },
+
+  "podium": {
+    "footprint": [56, 40],
+    "offset": [0, 0],
+    "levels": ["L1", "L2"],
+    "cladding": "travertine_podium",
+    "storefront": "Full-height glazing on south & east faces of L1 set in dark_bronze_metal frames",
+    "porte_cochere": {"position": [0, -24], "size": [18, 8], "height": 6.0, "note": "Cantilevered champagne-aluminium canopy with warm-lit wood-slat soffit"}
+  },
+
+  "tower": {
+    "typical_plate": [42, 26],
+    "core": {"size": [14, 9], "layout": "Core centred on the plate; 1.8 m corridor ring around it", "contents": "3 passenger elevators + 1 service elevator, 2 scissor stairs, trash chute, MEP risers"},
+    "corridor_width": 1.8,
+    "curtain_wall_module": 1.5,
+    "fin_spacing": 3.0,
+    "fin_depth": 0.45,
+    "fin_width": 0.08,
+    "slab_edge_band": 0.45,
+    "balcony_depth": 2.4,
+    "railing_height": 1.07
+  },
+
+  "floors": [
+    {"level": "L1",  "height": 6.0, "program": "Grand lobby, concierge, mail/parcel room, leasing gallery, 2 street retail units (cafe + boutique), porte-cochere", "plate": [56, 40], "type": "podium_lobby"},
+    {"level": "L2",  "height": 4.5, "program": "Fitness centre, yoga studio, spa (sauna, steam, cold plunge, 2 treatment rooms), co-working suite, private dining room", "plate": [56, 40], "type": "podium_amenity"},
+    {"level": "L3",  "height": 4.5, "program": "Residents' lounge, screening room, children's room; opens onto podium roof deck: 25 m lap pool, spa, cabanas, BBQ, fire pits", "plate": [42, 26], "type": "amenity_pool_deck"},
+    {"level": "L4",  "height": 3.4, "program": "Typical residential: 6 residences (4x Type A 2BR+den corner, 2x Type B 1BR)", "plate": [42, 26], "type": "typical"},
+    {"level": "L5",  "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L6",  "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L7",  "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L8",  "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L9",  "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L10", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L11", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L12", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L13", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L14", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L15", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L16", "height": 3.4, "program": "Typical residential", "plate": [42, 26], "type": "typical"},
+    {"level": "L17", "height": 3.8, "program": "Penthouse level: 2 residences (PH-W, PH-E), 4BR, wrap-around terraces", "plate": [36, 24], "type": "penthouse"},
+    {"level": "L18", "height": 3.8, "program": "Penthouse level", "plate": [36, 24], "type": "penthouse"},
+    {"level": "L19", "height": 3.8, "program": "Penthouse level", "plate": [36, 24], "type": "penthouse"},
+    {"level": "L20", "height": 4.5, "program": "Sky lounge & bar, private event room, open-air observation terrace with fire lounge and 360-degree views", "plate": [30, 20], "type": "sky_lounge"}
+  ],
+
+  "crown": {"height": 4.0, "note": "Glass parapet + extended champagne fins forming a lantern crown, warm LED up-lighting at night"},
+
+  "units": {
+    "A": {"name": "Residence A - 2 Bedroom + Den, corner", "area_m2": 135, "area_sf": 1453, "gross_m2": 159, "footprint_xy": "12.2 m x 13.0 m (e.g. A_SW: x -21..-8.8, y -13..0)", "count_per_floor": 4,
+          "rooms": {"Living/Dining": [7.2, 5.4], "Kitchen (open, island)": [4.2, 3.6], "Den/Study": [3.0, 3.0],
+                    "Primary Bedroom": [4.5, 4.0], "Primary Bath": [3.6, 2.7], "Walk-in Closet": [2.4, 2.4],
+                    "Bedroom 2": [3.6, 3.4], "Bath 2": [2.6, 1.8], "Powder Room": [1.6, 1.2], "Laundry": [1.8, 1.2], "Entry Foyer": [2.4, 2.0]},
+          "balcony": "L-shaped corner wrap balcony, 2.4 m deep, 6 m along the long face + 7 m along the short face, ~37 m2"},
+    "B": {"name": "Residence B - 1 Bedroom + Study, mid-facade", "area_m2": 100, "area_sf": 1076, "gross_m2": 118, "footprint_xy": "17.6 m wide x 6.7 m deep (B_S: x -8.8..8.8, y -13..-6.3) - wide, shallow, all-glass frontage", "count_per_floor": 2,
+          "rooms": {"Living/Dining": [7.0, 4.8], "Kitchen (linear + island)": [4.0, 2.4], "Study (glass-walled)": [2.6, 2.6], "Bedroom": [4.2, 3.8],
+                    "Bath": [3.0, 2.4], "Walk-in Closet": [2.0, 1.8], "Laundry closet": [1.0, 0.8], "Entry": [1.8, 1.6]},
+          "balcony": "Straight balcony, 12 m long x 1.8 m deep, ~22 m2"},
+    "PH": {"name": "Penthouse - 4 Bedroom, half-floor", "area_m2": 330, "area_sf": 3552, "count_per_floor": 2,
+           "rooms": {"Great Room (living + dining)": [11.0, 7.0], "Chef's Kitchen + scullery": [6.0, 4.5], "Library/Media": [4.5, 4.0],
+                     "Primary Suite": [6.0, 5.0], "Primary Bath (wet room)": [5.0, 3.6], "Dressing Room": [4.0, 3.0],
+                     "Bedroom 2": [4.2, 3.8], "Bedroom 3": [4.0, 3.6], "Bedroom 4": [3.8, 3.4], "3 en-suite baths": [2.8, 2.2],
+                     "Powder Room": [2.0, 1.6], "Laundry": [2.6, 2.0], "Gallery Foyer": [4.0, 3.0]},
+           "balcony": "Wrap-around terrace 3-6 m deep, ~120 m2, L17 terraces sit on the L16 setback roof (3 m E/W, 1 m N/S); outdoor kitchen + plunge pool on L17; L18-L19 get 2.4 m cantilevered balconies"}
+  },
+
+  "interior_standards": {
+    "ceiling_height_typical": 2.9,
+    "ceiling_height_penthouse": 3.2,
+    "window_sill": 0.0,
+    "door_height": 2.4,
+    "door_style": "Flush full-height doors, concealed hinges, painted warm white, brushed-brass lever",
+    "flooring_living": "white_oak_floor",
+    "flooring_wet": "Large-format 1200x600 mm warm-grey porcelain (limestone look), honed",
+    "kitchen": "Flat-slab walnut lower cabinets, matte warm-white uppers to ceiling, Calacatta waterfall island 3.0x1.1 m, integrated panelled appliances, 90 cm induction, brass bridge faucet, linear brass pendants",
+    "primary_bath": "Calacatta slab walls to 1.2 m then plaster, floating walnut double vanity with integrated stone basins, freestanding oval white stone-resin tub by window, frameless walk-in shower with rain head + hand shower + linear drain, wall-hung rimless toilet with concealed cistern, brushed-brass fixtures throughout, backlit round mirrors",
+    "secondary_bath": "Warm-grey porcelain floor & walls, white oak floating vanity, single undermount basin, glass shower screen, wall-hung toilet, brushed brass",
+    "lighting": "Recessed trimless 2700 K downlights, cove LED in living room, linear pendants over island, sculptural paper/linen pendant over dining",
+    "window_treatment": "Ceiling-recessed sheer linen drapes in oatmeal + blackout roller in bedrooms",
+    "furniture_style": "California contemporary: low-slung bouclé & linen sofas in oatmeal/sand, walnut & white-oak casegoods, travertine coffee tables, cognac leather accent chairs, wool/jute rugs, ceramic & olive-branch styling, abstract warm-tone art"
+  },
+
+  "cameras": {
+    "hero_exterior": {"location": [-95, -120, 1.7], "look_at": [0, 0, 38], "lens_mm": 24, "note": "Street-level SW corner across Wilshire, golden hour"},
+    "aerial_sw":     {"location": [-180, -220, 140], "look_at": [0, 0, 35], "lens_mm": 35},
+    "aerial_ne_skyline": {"location": [160, 190, 120], "look_at": [0, 0, 40], "lens_mm": 35, "note": "Looking SW toward ocean"},
+    "entry":         {"location": [-6, -40, 1.6], "look_at": [0, -20, 4], "lens_mm": 20},
+    "pool_deck":     {"location": [-24, -16, 11.8], "look_at": [10, 10, 12], "lens_mm": 18}
+  },
+
+  "panorama_nodes": [
+    {"id": "lobby",            "level": "L1",  "xy": [0, -10],    "eye": 1.6},
+    {"id": "fitness",          "level": "L2",  "xy": [-15, 8],    "eye": 1.6},
+    {"id": "pool_deck",        "level": "L3",  "xy": [-18, -14],  "eye": 1.6, "outdoor": true},
+    {"id": "unitA_living",     "level": "L10", "xy": [-15, -8],   "eye": 1.6},
+    {"id": "unitA_kitchen",    "level": "L10", "xy": [-12, -4],   "eye": 1.6},
+    {"id": "unitA_primary",    "level": "L10", "xy": [-17, 6],    "eye": 1.6},
+    {"id": "unitB_living",     "level": "L10", "xy": [0, -9],     "eye": 1.6},
+    {"id": "PH_great_room",    "level": "L18", "xy": [-10, -6],   "eye": 1.6},
+    {"id": "PH_terrace",       "level": "L17", "xy": [-19.5, -12.4],  "eye": 1.6, "outdoor": true},
+    {"id": "sky_lounge",       "level": "L20", "xy": [0, 0],      "eye": 1.6}
+  ]
+}

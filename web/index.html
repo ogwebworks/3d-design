@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Meridian Wilshire — 3D Walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d1a16; --sand:#efe9df; --bronze:#b8a27a; --dark:#3a3029; --muted:#7b7166; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; font-family: Inter, system-ui, sans-serif; color: var(--ink); background:#d9d2c6; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  header { position:fixed; top:20px; left:24px; pointer-events:none; }
+  header h1 { font-family:"Cormorant Garamond", serif; font-weight:600; font-size:34px; margin:0; letter-spacing:.5px; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.35); }
+  header p { margin:2px 0 0; color:#fff; opacity:.9; font-size:13px; letter-spacing:.12em; text-transform:uppercase; text-shadow:0 1px 8px rgba(0,0,0,.4); }
+  #panel { position:fixed; top:16px; right:16px; bottom:16px; width:320px; background:rgba(239,233,223,.94); backdrop-filter: blur(8px);
+           border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.18); display:flex; flex-direction:column; overflow:hidden; }
+  #panel h2 { font-family:"Cormorant Garamond", serif; font-size:22px; margin:0; padding:16px 18px 6px; }
+  #floors { overflow-y:auto; padding:0 10px 10px; flex:1; }
+  .fl { display:flex; align-items:center; gap:10px; padding:7px 8px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .fl:hover { background:rgba(184,162,122,.18); }
+  .fl.active { background:var(--dark); color:#fff; }
+  .fl b { width:36px; font-weight:600; }
+  .fl span { flex:1; color:inherit; opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #detail { border-top:1px solid rgba(0,0,0,.08); padding:14px 18px 16px; font-size:13px; line-height:1.5; max-height:45%; overflow-y:auto; }
+  #detail h3 { margin:0 0 4px; font-size:15px; }
+  #detail .meta { color:var(--muted); font-size:12px; margin-bottom:8px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  button { font:inherit; font-size:12px; border:1px solid var(--dark); background:transparent; color:var(--dark); border-radius:999px; padding:6px 12px; cursor:pointer; }
+  button:hover, button.on { background:var(--dark); color:#fff; }
+  button:focus-visible { outline:2px solid var(--bronze); outline-offset:2px; }
+  #toolbar { position:fixed; left:24px; bottom:22px; display:flex; gap:8px; }
+  #toolbar button { background:rgba(239,233,223,.92); border-color:transparent; box-shadow:0 4px 16px rgba(0,0,0,.15); }
+  #toolbar button.on { background:var(--dark); color:#fff; }
+  #pano { position:fixed; inset:0; display:none; background:#000; }
+  #pano canvas { width:100%; height:100%; display:block; cursor:grab; }
+  #pano .bar { position:fixed; top:18px; left:50%; transform:translateX(-50%); display:flex; gap:8px; align-items:center; background:rgba(20,18,16,.7); color:#fff; padding:8px 10px 8px 16px; border-radius:999px; font-size:13px; }
+  #pano .bar button { border-color:#fff; color:#fff; }
+  #pano .bar button:hover { background:#fff; color:#000; }
+  #pano .msg { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:#ddd; font-size:14px; text-align:center; padding:40px; pointer-events:none; }
+  #status { position:fixed; left:24px; top:92px; font-size:12px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.5); }
+  @media (max-width: 760px) { #panel { top:auto; height:46%; left:10px; right:10px; width:auto; } #toolbar { bottom:auto; top:90px; left:12px; flex-wrap:wrap; } }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="3D model of the building"></canvas>
+<header><h1>The Meridian Wilshire</h1><p>Wilshire Boulevard · Los Angeles · 20 Storeys</p></header>
+<div id="status">Loading…</div>
+<aside id="panel">
+  <h2>Floors</h2>
+  <div id="floors" role="listbox" aria-label="Floors"></div>
+  <div id="detail"><h3>Select a floor</h3><div class="meta">Click a floor in the list or on the building.</div></div>
+</aside>
+<div id="toolbar">
+  <button id="bOrbit" class="on" title="Slowly rotate the view">Auto-rotate</button>
+  <button id="bCut" title="Hide the floors above the selected floor">Cut-away</button>
+  <button id="bReset" title="Back to the overview">Overview</button>
+</div>
+<div id="pano" role="dialog" aria-label="360 degree view">
+  <canvas id="pc"></canvas>
+  <div class="msg" id="pmsg"></div>
+  <div class="bar"><span id="ptitle">360°</span><button id="pclose">Close</button></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

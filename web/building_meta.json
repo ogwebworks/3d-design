@@ -1,0 +1,519 @@
+{
+  "project": {
+    "name": "The Meridian Wilshire",
+    "type": "Luxury residential high-rise, 20 storeys, mixed-use podium",
+    "location_description": "Wilshire Boulevard corridor, Westwood / Westside, Los Angeles, California, USA (fictional parcel)",
+    "latitude": 34.0604,
+    "longitude": -118.443,
+    "utc_offset_hours": -8,
+    "street_frontage": "South facade faces Wilshire Blvd (runs East-West). North facade faces the Santa Monica Mountains / Bel Air hills. Downtown LA skyline is ~20 km to the East. Pacific Ocean ~8 km to the West.",
+    "hero_time_of_day": "Golden hour, late October, 17:45 local, sun azimuth ~250 deg (WSW), elevation ~6 deg"
+  },
+  "floors": [
+    {
+      "level": "L1",
+      "elevation": 0.0,
+      "height": 6.0,
+      "plate": [
+        56,
+        40
+      ],
+      "type": "podium_lobby",
+      "program": "Grand lobby, concierge, mail/parcel room, leasing gallery, 2 street retail units (cafe + boutique), porte-cochere"
+    },
+    {
+      "level": "L2",
+      "elevation": 6.0,
+      "height": 4.5,
+      "plate": [
+        56,
+        40
+      ],
+      "type": "podium_amenity",
+      "program": "Fitness centre, yoga studio, spa (sauna, steam, cold plunge, 2 treatment rooms), co-working suite, private dining room"
+    },
+    {
+      "level": "L3",
+      "elevation": 10.5,
+      "height": 4.5,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "amenity_pool_deck",
+      "program": "Residents' lounge, screening room, children's room; opens onto podium roof deck: 25 m lap pool, spa, cabanas, BBQ, fire pits"
+    },
+    {
+      "level": "L4",
+      "elevation": 15.0,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential: 6 residences (4x Type A 2BR+den corner, 2x Type B 1BR)"
+    },
+    {
+      "level": "L5",
+      "elevation": 18.4,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L6",
+      "elevation": 21.8,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L7",
+      "elevation": 25.2,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L8",
+      "elevation": 28.6,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L9",
+      "elevation": 32.0,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L10",
+      "elevation": 35.4,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L11",
+      "elevation": 38.8,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L12",
+      "elevation": 42.2,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L13",
+      "elevation": 45.6,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L14",
+      "elevation": 49.0,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L15",
+      "elevation": 52.4,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L16",
+      "elevation": 55.8,
+      "height": 3.4,
+      "plate": [
+        42,
+        26
+      ],
+      "type": "typical",
+      "program": "Typical residential"
+    },
+    {
+      "level": "L17",
+      "elevation": 59.2,
+      "height": 3.8,
+      "plate": [
+        36,
+        24
+      ],
+      "type": "penthouse",
+      "program": "Penthouse level: 2 residences (PH-W, PH-E), 4BR, wrap-around terraces"
+    },
+    {
+      "level": "L18",
+      "elevation": 63.0,
+      "height": 3.8,
+      "plate": [
+        36,
+        24
+      ],
+      "type": "penthouse",
+      "program": "Penthouse level"
+    },
+    {
+      "level": "L19",
+      "elevation": 66.8,
+      "height": 3.8,
+      "plate": [
+        36,
+        24
+      ],
+      "type": "penthouse",
+      "program": "Penthouse level"
+    },
+    {
+      "level": "L20",
+      "elevation": 70.6,
+      "height": 4.5,
+      "plate": [
+        30,
+        20
+      ],
+      "type": "sky_lounge",
+      "program": "Sky lounge & bar, private event room, open-air observation terrace with fire lounge and 360-degree views"
+    }
+  ],
+  "roof": 75.1,
+  "crown_height": 4.0,
+  "units": {
+    "A": {
+      "name": "Residence A - 2 Bedroom + Den, corner",
+      "area_m2": 135,
+      "area_sf": 1453,
+      "gross_m2": 159,
+      "footprint_xy": "12.2 m x 13.0 m (e.g. A_SW: x -21..-8.8, y -13..0)",
+      "count_per_floor": 4,
+      "rooms": {
+        "Living/Dining": [
+          7.2,
+          5.4
+        ],
+        "Kitchen (open, island)": [
+          4.2,
+          3.6
+        ],
+        "Den/Study": [
+          3.0,
+          3.0
+        ],
+        "Primary Bedroom": [
+          4.5,
+          4.0
+        ],
+        "Primary Bath": [
+          3.6,
+          2.7
+        ],
+        "Walk-in Closet": [
+          2.4,
+          2.4
+        ],
+        "Bedroom 2": [
+          3.6,
+          3.4
+        ],
+        "Bath 2": [
+          2.6,
+          1.8
+        ],
+        "Powder Room": [
+          1.6,
+          1.2
+        ],
+        "Laundry": [
+          1.8,
+          1.2
+        ],
+        "Entry Foyer": [
+          2.4,
+          2.0
+        ]
+      },
+      "balcony": "L-shaped corner wrap balcony, 2.4 m deep, 6 m along the long face + 7 m along the short face, ~37 m2"
+    },
+    "B": {
+      "name": "Residence B - 1 Bedroom + Study, mid-facade",
+      "area_m2": 100,
+      "area_sf": 1076,
+      "gross_m2": 118,
+      "footprint_xy": "17.6 m wide x 6.7 m deep (B_S: x -8.8..8.8, y -13..-6.3) - wide, shallow, all-glass frontage",
+      "count_per_floor": 2,
+      "rooms": {
+        "Living/Dining": [
+          7.0,
+          4.8
+        ],
+        "Kitchen (linear + island)": [
+          4.0,
+          2.4
+        ],
+        "Study (glass-walled)": [
+          2.6,
+          2.6
+        ],
+        "Bedroom": [
+          4.2,
+          3.8
+        ],
+        "Bath": [
+          3.0,
+          2.4
+        ],
+        "Walk-in Closet": [
+          2.0,
+          1.8
+        ],
+        "Laundry closet": [
+          1.0,
+          0.8
+        ],
+        "Entry": [
+          1.8,
+          1.6
+        ]
+      },
+      "balcony": "Straight balcony, 12 m long x 1.8 m deep, ~22 m2"
+    },
+    "PH": {
+      "name": "Penthouse - 4 Bedroom, half-floor",
+      "area_m2": 330,
+      "area_sf": 3552,
+      "count_per_floor": 2,
+      "rooms": {
+        "Great Room (living + dining)": [
+          11.0,
+          7.0
+        ],
+        "Chef's Kitchen + scullery": [
+          6.0,
+          4.5
+        ],
+        "Library/Media": [
+          4.5,
+          4.0
+        ],
+        "Primary Suite": [
+          6.0,
+          5.0
+        ],
+        "Primary Bath (wet room)": [
+          5.0,
+          3.6
+        ],
+        "Dressing Room": [
+          4.0,
+          3.0
+        ],
+        "Bedroom 2": [
+          4.2,
+          3.8
+        ],
+        "Bedroom 3": [
+          4.0,
+          3.6
+        ],
+        "Bedroom 4": [
+          3.8,
+          3.4
+        ],
+        "3 en-suite baths": [
+          2.8,
+          2.2
+        ],
+        "Powder Room": [
+          2.0,
+          1.6
+        ],
+        "Laundry": [
+          2.6,
+          2.0
+        ],
+        "Gallery Foyer": [
+          4.0,
+          3.0
+        ]
+      },
+      "balcony": "Wrap-around terrace 3-6 m deep, ~120 m2, L17 terraces sit on the L16 setback roof (3 m E/W, 1 m N/S); outdoor kitchen + plunge pool on L17; L18-L19 get 2.4 m cantilevered balconies"
+    }
+  },
+  "podium": {
+    "footprint": [
+      56,
+      40
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "levels": [
+      "L1",
+      "L2"
+    ],
+    "cladding": "travertine_podium",
+    "storefront": "Full-height glazing on south & east faces of L1 set in dark_bronze_metal frames",
+    "porte_cochere": {
+      "position": [
+        0,
+        -24
+      ],
+      "size": [
+        18,
+        8
+      ],
+      "height": 6.0,
+      "note": "Cantilevered champagne-aluminium canopy with warm-lit wood-slat soffit"
+    }
+  },
+  "panorama_nodes": [
+    {
+      "id": "lobby",
+      "level": "L1",
+      "xy": [
+        0,
+        -10
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "fitness",
+      "level": "L2",
+      "xy": [
+        -15,
+        8
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "pool_deck",
+      "level": "L3",
+      "xy": [
+        -18,
+        -14
+      ],
+      "eye": 1.6,
+      "outdoor": true
+    },
+    {
+      "id": "unitA_living",
+      "level": "L10",
+      "xy": [
+        -15,
+        -8
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "unitA_kitchen",
+      "level": "L10",
+      "xy": [
+        -12,
+        -4
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "unitA_primary",
+      "level": "L10",
+      "xy": [
+        -17,
+        6
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "unitB_living",
+      "level": "L10",
+      "xy": [
+        0,
+        -9
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "PH_great_room",
+      "level": "L18",
+      "xy": [
+        -10,
+        -6
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "PH_terrace",
+      "level": "L17",
+      "xy": [
+        -19.5,
+        -12.4
+      ],
+      "eye": 1.6,
+      "outdoor": true
+    },
+    {
+      "id": "sky_lounge",
+      "level": "L20",
+      "xy": [
+        0,
+        0
+      ],
+      "eye": 1.6
+    }
+  ]
+}
