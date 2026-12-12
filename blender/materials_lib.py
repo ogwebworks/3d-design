@@ -417,5 +417,33 @@ def build_library(spec, tex_dir=TEX_DIR_DEFAULT):
                 fn(nb, *args)
                 mat["source"] = "procedural"
             mat["spec_key"] = key
+            if key in BEVEL_RADIUS or not any(t in key for t in NO_BEVEL):
+                add_bevel(nb, BEVEL_RADIUS.get(key, 0.008))
         lib[key] = mat
     return lib
+
+
+# Real edges are never knife-sharp: a render-time Bevel shader rounds every edge by a few mm so stone, metal,
+# millwork and furniture catch a highlight line (one of the strongest "it's a photo" cues). No geometry cost.
+NO_BEVEL = ("glass", "water", "led", "lamp", "onyx", "screen", "fire", "window_life", "crown", "lawn", "palm",
+            "olive", "city_tree", "lane_paint", "asphalt", "mirror", "sheer", "bedding")
+BEVEL_RADIUS = {"travertine_podium": 0.012, "champagne_aluminium": 0.006, "warm_white_slab": 0.01,
+                "oatmeal_boucle": 0.03, "oatmeal_linen": 0.02, "cognac_leather": 0.025, "olive_velvet": 0.02}
+
+
+def add_bevel(nb, radius):
+    """Insert a Bevel node in front of the BSDF normal, keeping any existing bump/normal map chained in."""
+    nsock = sock(nb.bsdf, "Normal")
+    if nsock is None:
+        return
+    bev = nb.node("ShaderNodeBevel")
+    try:
+        bev.samples = 6
+    except AttributeError:
+        pass
+    bev.inputs["Radius"].default_value = radius
+    if nsock.is_linked:
+        src = nsock.links[0].from_socket
+        nb.l.remove(nsock.links[0])
+        nb.link(src, bev.inputs["Normal"])
+    nb.link(bev.outputs["Normal"], nsock)

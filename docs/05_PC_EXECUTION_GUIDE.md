@@ -84,6 +84,7 @@ Folder layout:
 │   ├── build_background.py      ← 3D city carpet + ground + 360° LA cyclorama
 │   ├── materials_lib.py         ← 56 PBR materials (procedural, or scanned if downloaded)
 │   ├── veg_lib.py               ← procedural palms, olives, street trees
+│   ├── asset_swap.py            ← swaps in real plant models from assets/models/ automatically
 │   ├── fetch_assets.py          ← downloads CC0 scanned textures + HDRI from Poly Haven
 │   ├── render_views.py          ← stills / REF matches / 360 panoramas / animations
 │   ├── export_web.py            ← glb + metadata for the website
@@ -156,8 +157,13 @@ palms of Wilshire and the mountains on the horizon.
 The generated file is complete. These are upgrades for hero-quality close-ups. Do them in a **copy**
 (*File → Save As → `meridian_hero.blend`*), because `build_all.py` overwrites `meridian_detailed.blend`.
 
-* **Vegetation:** swap the procedural palms and olives (objects `*palm_*`, `*olive_*`) for scanned plants
-  (Megascans on Fab, Poly Haven, BlenderKit; see doc 04) using Geometry Nodes "Instance on Points".
+* **Vegetation (automatic):** put any downloaded palm model (.glb/.gltf/.fbx/.obj/.blend) in
+  `assets/models/palm/` and an olive tree in `assets/models/olive/`, then re-run `build_all.py`.
+  `asset_swap.py` places it at every planned position, scaled to height and randomly rotated, and removes the
+  procedural stand-ins. Free sources: Fab.com (Megascans/Megaplants: "Mexican fan palm", "olive tree"),
+  BlenderKit, Sketchfab (Downloadable + CC). `fetch_assets.py` tries Poly Haven first.
+* **Cloudy sky (automatic):** `fetch_assets.py` downloads a sunset "puresky" HDRI. Any `*puresky*.hdr` in
+  `assets/hdri/` becomes the visible sky, rotated so its sun matches the scene's sun.
 * **Furniture:** replace `FURN_*` pieces with downloaded models of the same type (the DET sheets name them).
   Replacing a piece inside `UNIT_A_furniture` / `UNIT_B_furniture` updates all floors, because the other
   floors are instances.

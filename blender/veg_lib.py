@@ -6,7 +6,7 @@ veg_lib.py - low-poly procedural vegetation, written straight into bmesh objects
   broadleaf()   generic LA street / garden tree (ficus, jacaranda, sycamore massing) for the city carpet
 
 Each function takes target bmeshes and adds geometry in world coordinates. Polycounts are kept low
-(palm ~ 420 faces, olive ~ 500, broadleaf 80-160) so thousands can be merged into one object.
+(palm ~ 1,700 faces, olive ~ 500, broadleaf 20-160) so thousands can be merged into one object.
 If you download real assets (Poly Haven / Fab / Quixel palms, see docs/04_ASSET_LIBRARY.md), the objects
 named *PROXY* / *palm* / *olive* can be swapped with a collection instance - names are kept for that.
 """
@@ -83,27 +83,52 @@ def palm(bm_trunk, bm_crown, x, y, z, height, rnd, fronds=18, bm_skirt=None):
     top = pts[-1]
     # skirt (thatch of dead fronds) - an inverted cone under the crown
     sk = bm_skirt or bm_trunk
-    r1 = _ring(sk, top + Vector((0, 0, -1.6)), 0.45, 9)
-    r2 = _ring(sk, top + Vector((0, 0, -0.1)), 0.85, 9)
+    r0 = _ring(sk, top + Vector((0, 0, -2.4)), radii[-1] + 0.02, 9)      # tight thatch hugging the trunk
+    r1 = _ring(sk, top + Vector((0, 0, -1.0)), radii[-1] + 0.22, 9)
+    r2 = _ring(sk, top + Vector((0, 0, -0.05)), radii[-1] + 0.30, 9)
+    _bridge(sk, r0, r1)
     _bridge(sk, r1, r2)
-    # fronds: petiole + palmate fan, arcing up then drooping
+    # fronds: a petiole arcing out from the crown, ending in a palmate FAN of ~22 narrow leaflets that radiate
+    # in a half-disc and droop at the tips (Washingtonia robusta), plus a few hanging dead fronds
     for i in range(fronds):
         az = 2 * math.pi * i / fronds + rnd.uniform(-0.15, 0.15)
-        up = rnd.uniform(-0.25, 0.75)                     # some fronds rise, lower ones droop
-        L = rnd.uniform(2.0, 2.6)
+        up = rnd.uniform(-0.15, 0.85)
+        L = rnd.uniform(1.3, 1.7)                                   # petiole length
         d = Vector((math.cos(az), math.sin(az), 0))
         side = Vector((-math.sin(az), math.cos(az), 0))
         prev = None
-        n = 6
-        for k in range(n + 1):
+        n = 4
+        for k in range(n + 1):                                      # petiole strip
             t = k / n
-            p = top + d * (L * t) + Vector((0, 0, L * (up * t - 0.55 * t * t)))
-            w = (0.04 if t < 0.35 else 0.12 + 0.55 * math.sin(math.pi * min(1, (t - 0.35) / 0.65)))
+            p = top + d * (L * t) + Vector((0, 0, L * (up * t - 0.35 * t * t)))
+            w = 0.035
             a = bm_crown.verts.new(p - side * w)
             b = bm_crown.verts.new(p + side * w)
             if prev:
                 bm_crown.faces.new((prev[0], prev[1], b, a))
             prev = (a, b)
+        hub = top + d * L + Vector((0, 0, L * (up - 0.35)))
+        tangent = (d + Vector((0, 0, up - 0.7))).normalized()        # direction of the petiole at its end
+        fan_up = side.cross(tangent).normalized()
+        if fan_up.z < 0:
+            fan_up = -fan_up
+        leaflets = 22
+        for j in range(leaflets):
+            ang = math.radians(-85 + 170 * j / (leaflets - 1)) + rnd.uniform(-0.04, 0.04)
+            ray = (tangent * math.cos(ang) + side * math.sin(ang)).normalized()
+            ll = rnd.uniform(0.75, 0.95) * (1.0 - 0.25 * abs(math.sin(ang)))
+            pv = None
+            for k in range(4):
+                t = k / 3
+                droop = 0.55 * t * t * ll
+                p = hub + ray * (ll * t) - Vector((0, 0, droop)) + fan_up * 0.03 * math.sin(ang * 3)
+                w = 0.045 * (1.0 - 0.8 * t) + 0.004
+                perp = ray.cross(fan_up).normalized() * w
+                a = bm_crown.verts.new(p - perp)
+                b = bm_crown.verts.new(p + perp)
+                if pv:
+                    bm_crown.faces.new((pv[0], pv[1], b, a))
+                pv = (a, b)
 
 
 def olive(bm_trunk, bm_crown, x, y, z, height, rnd, spread=1.0):

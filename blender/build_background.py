@@ -24,7 +24,7 @@ import math
 import os
 import random
 import sys
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -115,16 +115,17 @@ def mat_basic(name, hex_col, rough=0.85, noise_hex=None, noise_scale=0.02):
 
 
 def mat_city_blocks():
-    """Per-face random stucco colours (cream / sand / white / terracotta roofs) from an attribute."""
+    """Stucco walls with a window grid on vertical faces (dark reflective glass, ~3.3 m floors), per-building
+    tint from the 'tint' face attribute (cream / sand / white / terracotta on low roofs)."""
     m = bpy.data.materials.new("M_city_blocks")
     m.use_nodes = True
     nt = m.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    bsdf.inputs["Roughness"].default_value = 0.8
-    attr = nt.nodes.new("ShaderNodeAttribute")
+    N, L = nt.nodes, nt.links
+    bsdf = N.get("Principled BSDF")
+    attr = N.new("ShaderNodeAttribute")
     attr.attribute_name = "tint"
     attr.attribute_type = "GEOMETRY"
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp = N.new("ShaderNodeValToRGB")
     cr = ramp.color_ramp
     cr.interpolation = "CONSTANT"
     stops = [(0.0, "#E3D9C8"), (0.25, "#D2C2A6"), (0.45, "#EEEAE2"), (0.62, "#BFAE96"),
@@ -134,8 +135,73 @@ def mat_city_blocks():
     for p, h in stops[2:]:
         e = cr.elements.new(p)
         e.color = hex_rgba(h)
-    nt.links.new(attr.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    L.new(attr.outputs["Fac"], ramp.inputs["Fac"])
+    # facade mask: vertical faces only
+    geo = N.new("ShaderNodeNewGeometry")
+    sep_n = N.new("ShaderNodeSeparateXYZ")
+    L.new(geo.outputs["Normal"], sep_n.inputs[0])
+    absz = N.new("ShaderNodeMath"); absz.operation = "ABSOLUTE"
+    L.new(sep_n.outputs["Z"], absz.inputs[0])
+    vert = N.new("ShaderNodeMath"); vert.operation = "LESS_THAN"; vert.inputs[1].default_value = 0.3
+    L.new(absz.outputs[0], vert.inputs[0])
+    # facade UV: u runs along the wall (x on N/S faces, y on E/W faces), v = height
+    sep_p = N.new("ShaderNodeSeparateXYZ")
+    L.new(geo.outputs["Position"], sep_p.inputs[0])
+    ax = N.new("ShaderNodeMath"); ax.operation = "ABSOLUTE"; L.new(sep_n.outputs["X"], ax.inputs[0])
+    ay = N.new("ShaderNodeMath"); ay.operation = "ABSOLUTE"; L.new(sep_n.outputs["Y"], ay.inputs[0])
+    ux = N.new("ShaderNodeMath"); ux.operation = "MULTIPLY"; L.new(sep_p.outputs["X"], ux.inputs[0]); L.new(ay.outputs[0], ux.inputs[1])
+    uy = N.new("ShaderNodeMath"); uy.operation = "MULTIPLY"; L.new(sep_p.outputs["Y"], uy.inputs[0]); L.new(ax.outputs[0], uy.inputs[1])
+    u = N.new("ShaderNodeMath"); u.operation = "ADD"; L.new(ux.outputs[0], u.inputs[0]); L.new(uy.outputs[0], u.inputs[1])
+    comb = N.new("ShaderNodeCombineXYZ")
+    L.new(u.outputs[0], comb.inputs["X"]); L.new(sep_p.outputs["Z"], comb.inputs["Y"])
+    brick = N.new("ShaderNodeTexBrick")
+    brick.offset = 0.0
+    brick.inputs["Scale"].default_value = 1.0
+    brick.inputs["Mortar Size"].default_value = 0.55
+    brick.inputs["Brick Width"].default_value = 2.6
+    brick.inputs["Row Height"].default_value = 3.3
+    L.new(comb.outputs[0], brick.inputs["Vector"])
+    win = N.new("ShaderNodeMath"); win.operation = "SUBTRACT"; win.inputs[0].default_value = 1.0
+    L.new(brick.outputs["Fac"], win.inputs[1])                   # 1 = window, 0 = wall
+    mask = N.new("ShaderNodeMath"); mask.operation = "MULTIPLY"
+    L.new(win.outputs[0], mask.inputs[0]); L.new(vert.outputs[0], mask.inputs[1])
+    col = N.new("ShaderNodeMix"); col.data_type = "RGBA"
+    L.new(mask.outputs[0], col.inputs["Factor"])
+    L.new(ramp.outputs["Color"], col.inputs["A"])
+    col.inputs["B"].default_value = hex_rgba("#3A4048")
+    L.new(col.outputs["Result"], bsdf.inputs["Base Color"])
+    rough = N.new("ShaderNodeMapRange")
+    L.new(mask.outputs[0], rough.inputs["Value"])
+    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.8, 0.06
+    L.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+    return m
+
+
+def add_haze(m, near=250.0, far=3800.0, max_fac=0.8, color="#D6C4B0", strength=1.0):
+    """Aerial perspective for camera rays: blend towards the warm LA haze with distance (same colour and
+    brightness as the cyclorama haze band, so the city melts into the backdrop like in EXT-02/03)."""
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    out = next(n for n in N if n.type == "OUTPUT_MATERIAL")
+    src = out.inputs["Surface"].links[0].from_socket
+    lp = N.new("ShaderNodeLightPath")
+    mr = N.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = near, far
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 0.0, max_fac
+    try:
+        mr.interpolation_type = "SMOOTHSTEP"
+    except (AttributeError, TypeError):
+        pass
+    L.new(lp.outputs["Ray Length"], mr.inputs["Value"])
+    cam = N.new("ShaderNodeMath"); cam.operation = "MULTIPLY"
+    L.new(mr.outputs["Result"], cam.inputs[0]); L.new(lp.outputs["Is Camera Ray"], cam.inputs[1])
+    em = N.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hex_rgba(color)
+    em.inputs["Strength"].default_value = strength
+    mix = N.new("ShaderNodeMixShader")
+    L.new(cam.outputs[0], mix.inputs["Fac"])
+    L.new(src, mix.inputs[1]); L.new(em.outputs[0], mix.inputs[2])
+    L.new(mix.outputs[0], out.inputs["Surface"])
     return m
 
 
@@ -305,10 +371,10 @@ def build_city_carpet(col, m_blocks, m_trees, m_roads, m_trunks, seed=90048, r_m
                     if roll < 0.10:                       # surface parking lot
                         add_box(bm_r, lx, ly, -0.28, lw * 0.95, ld * 0.95, 0.1)
                         continue
-                    if on_wilshire and roll > 0.80:
+                    if on_wilshire and roll > 0.93:
                         h = rnd.uniform(40, 110)          # Wilshire corridor towers (EXT-01/02/03)
                         sx, sy = min(lw * 0.9, rnd.uniform(18, 30)), min(ld * 0.9, rnd.uniform(16, 26))
-                    elif roll > 0.94 or (on_wilshire and roll > 0.5):
+                    elif roll > 0.95 or (on_wilshire and roll > 0.62):
                         h = rnd.uniform(14, 40)           # mid-rise apartments / offices
                         sx, sy = lw * 0.85, ld * 0.8
                     else:
@@ -351,30 +417,77 @@ def build_city_carpet(col, m_blocks, m_trees, m_roads, m_trunks, seed=90048, r_m
     return objs
 
 
+def _hdri_sun(img):
+    """Brightest pixel of an equirectangular HDRI -> (compass azimuth deg, elevation deg)."""
+    import numpy as np
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    lum = px.reshape(h, w, 4)[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    y, x = np.unravel_index(int(np.argmax(lum)), lum.shape)        # Blender pixel rows start at the bottom
+    u, v = (x + 0.5) / w, (y + 0.5) / h
+    theta = (0.5 - u) * 2 * math.pi                                  # Blender equirect: u=0.5 looks along +X
+    el = (v - 0.5) * 180.0
+    az = (90.0 - math.degrees(theta)) % 360.0                        # compass: 0 = +Y north, clockwise
+    return az, el, theta
+
+
 def hook_hdri(world):
-    """Use an HDRI for LIGHTING ONLY if one has been downloaded; camera rays keep the physical sky."""
+    """If blender/fetch_assets.py downloaded an HDRI into assets/hdri/:
+       * a sky-only ("puresky") HDRI becomes the VISIBLE sky (real clouds), rotated so its sun sits at the
+         scene's real sun azimuth; the Sun lamp takes the HDRI sun's elevation and is dimmed, since the HDRI
+         already contains the sun's light
+       * any other HDRI is used for LIGHTING ONLY; camera rays keep the physical sky (the HDRI's own ground and
+         buildings would clash with the LA backdrop)."""
     files = sorted(glob.glob(os.path.join(HDRI_DIR, "*.hdr")) + glob.glob(os.path.join(HDRI_DIR, "*.exr")))
     if not files or world is None or not world.use_nodes:
         return None
+    path = next((f for f in files if "puresky" in os.path.basename(f).lower()), files[0])
+    visible = "puresky" in os.path.basename(path).lower()
     nt = world.node_tree
     bg = nt.nodes.get("Background")
     out = nt.nodes.get("World Output")
     if bg is None or out is None:
         return None
     env = nt.nodes.new("ShaderNodeTexEnvironment")
-    env.image = bpy.data.images.load(files[0], check_existing=True)
+    env.image = bpy.data.images.load(path, check_existing=True)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
     bg2 = nt.nodes.new("ShaderNodeBackground")
-    bg2.inputs["Strength"].default_value = 0.6
     nt.links.new(env.outputs["Color"], bg2.inputs["Color"])
-    lp = nt.nodes.new("ShaderNodeLightPath")
-    mix = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
-    nt.links.new(bg2.outputs[0], mix.inputs[1])          # not camera -> HDRI light
-    nt.links.new(bg.outputs[0], mix.inputs[2])           # camera -> physical sky
-    nt.links.new(mix.outputs[0], out.inputs["Surface"])
-    world["hdri"] = os.path.basename(files[0])
-    print(f"[background] HDRI lighting: {files[0]}")
-    return files[0]
+    sun = bpy.data.objects.get("Sun_GoldenHour")
+    target_az = float(world.get("sun_azimuth", 250.0))
+    try:
+        h_az, h_el, h_theta = _hdri_sun(env.image)
+        t_theta = math.radians(90.0 - target_az)
+        mp.inputs["Rotation"].default_value[2] = h_theta - t_theta   # rotate the lookup so the sun lands on target
+        world["hdri_sun_elevation"] = h_el
+    except Exception as e:                                           # noqa: BLE001
+        print(f"[background] could not locate the HDRI sun ({e}); HDRI left unrotated")
+        h_el = None
+    if visible:
+        bg2.inputs["Strength"].default_value = 1.0
+        nt.links.new(bg2.outputs[0], out.inputs["Surface"])
+        if sun is not None:
+            if h_el is not None and 1.0 < h_el < 40.0:
+                el, az = math.radians(h_el), math.radians(target_az)
+                to_sun = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
+                sun.rotation_euler = (-to_sun).to_track_quat("-Z", "Y").to_euler()
+            sun.data.energy *= 0.35
+    else:
+        bg2.inputs["Strength"].default_value = 0.6
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
+        nt.links.new(bg2.outputs[0], mix.inputs[1])          # not camera -> HDRI light
+        nt.links.new(bg.outputs[0], mix.inputs[2])           # camera -> physical sky
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    world["hdri"] = os.path.basename(path)
+    world["hdri_visible"] = visible
+    print(f"[background] HDRI {'sky' if visible else 'lighting'}: {os.path.basename(path)}")
+    return path
 
 
 def build(city=True):
@@ -388,7 +501,11 @@ def build(city=True):
     objs = [cyc, gnd]
     if city:
         m_trunks = mat_basic("M_city_trunks", "#5E5040", 0.9)
-        objs += build_city_carpet(col, mat_city_blocks(), m_trees, m_roads, m_trunks)
+        m_blocks = mat_city_blocks()
+        for m in (m_blocks, m_trees, m_roads, m_trunks):
+            add_haze(m)
+        objs += build_city_carpet(col, m_blocks, m_trees, m_roads, m_trunks)
+    add_haze(m_ground, near=400.0, far=4000.0, max_fac=0.9)
     hook_hdri(bpy.context.scene.world)
     # make sure the cameras can see 4.5 km
     for cam in bpy.data.cameras:

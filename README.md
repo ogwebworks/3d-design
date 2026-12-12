@@ -35,7 +35,8 @@ detailed scene with the LA background taken from your own images.
 | [`blender/build_background.py`](blender/build_background.py) | 3D LA city carpet (to 4.3 km), ground, and a 360° cyclorama |
 | [`tools/make_cyclorama.py`](tools/make_cyclorama.py) | Cuts the mountains, Downtown and ocean skylines out of **your** images → `assets/backdrop/la_cyclorama.png` |
 | [`blender/materials_lib.py`](blender/materials_lib.py), [`blender/veg_lib.py`](blender/veg_lib.py) | 56 materials from the DET-00 palette (procedural, or scanned when downloaded); procedural palms, olives, trees |
-| [`blender/fetch_assets.py`](blender/fetch_assets.py) | Downloads free CC0 scanned textures + HDRI from Poly Haven into the right folders |
+| [`blender/fetch_assets.py`](blender/fetch_assets.py) | Downloads free CC0 scanned textures, plant models and a cloudy sunset sky (HDRI) from Poly Haven |
+| [`blender/asset_swap.py`](blender/asset_swap.py) | Drop real palm/olive models in `assets/models/palm|olive/`, and they replace the procedural ones everywhere |
 | [`blender/render_views.py`](blender/render_views.py) | Batch renders 4K stills, reference matches with comparison sheets, 8K 360° panoramas, animations |
 | [`blender/export_web.py`](blender/export_web.py) | Exports the glb and metadata for the website |
 | [`web/`](web/) | three.js walkthrough: floor picker, cut-away into furnished floors, 360° tour viewer |

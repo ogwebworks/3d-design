@@ -10,6 +10,7 @@ Order:
   2. build_interiors.build()   furnished Unit A / Unit B, lobby, fitness, sky lounge, penthouse,
                                instanced onto every typical floor, REF_ cameras with the reference images
   3. build_background.build()  city carpet + ground + 360 cyclorama from your own reference skylines
+  3b. asset_swap.swap()       real plant models from assets/models/palm|olive replace the procedural ones
   4. exterior reference cameras: each spec camera gets its reference image as a camera background so
      you can compare 1:1 (Numpad 0 in the viewport; the overlay is 50 % opacity)
   5. saves blender/out/meridian_detailed.blend (packed paths are relative, so the folder can be moved)
@@ -30,6 +31,7 @@ if HERE not in sys.path:
 import build_tower        # noqa: E402
 import build_interiors    # noqa: E402
 import build_background   # noqa: E402
+import asset_swap         # noqa: E402
 
 
 def attach_exterior_references():
@@ -67,6 +69,7 @@ def main():
     build_tower.build(args, reset=True)
     build_interiors.build(instance=not fast)
     build_background.build(city=not fast)
+    asset_swap.swap()             # real palm / olive models from assets/models/, if you downloaded any
     attach_exterior_references()
     sc = bpy.context.scene
     sc["meridian_build"] = {"fast": fast, "dusk": args["dusk"], "seconds": round(time.time() - t0, 1)}

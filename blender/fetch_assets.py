@@ -4,7 +4,7 @@ fetch_assets.py - downloads free CC0 scanned textures + one golden-hour HDRI fro
 where blender/materials_lib.py looks for them. Then re-run build_all.py: every material that has scans
 switches from procedural to scanned automatically (the .blend records which via each material's "source").
 
-    python blender/fetch_assets.py                 # 2k maps for all keys + HDRI  (~350 MB)
+    python blender/fetch_assets.py                 # 2k maps for all keys + plant models + HDRI (~400 MB)
     python blender/fetch_assets.py --res 4k        # sharper close-ups (~1.3 GB)
     python blender/fetch_assets.py --list          # show what it would pick, download nothing
     python blender/fetch_assets.py --only travertine_podium asphalt
@@ -16,7 +16,8 @@ assets/textures/_polyhaven_index.json for a week.
 
 Output:
     assets/textures/<key>/<id>_diff_2k.jpg, _rough_2k.jpg, _nor_gl_2k.jpg, meta.json {id, size_m, license}
-    assets/hdri/<id>_2k.hdr
+    assets/models/palm|olive/<id>/...gltf   (only if Poly Haven has a good match; else get one from Fab)
+    assets/hdri/<id>_2k.hdr                 (a "puresky" sunset sky: becomes the visible cloudy sky)
 """
 import json
 import os
@@ -51,7 +52,12 @@ WANTED = {
     "asphalt": (["asphalt", "road"], 4.0),
     "concrete_sidewalk": (["concrete floor", "concrete", "pavement"], 3.0),
 }
-HDRI_WORDS = ["sunset", "golden", "evening", "urban", "city", "clear"]
+# real plant models -> assets/models/<kind>/ (asset_swap.py instances them at every planned position)
+WANTED_MODELS = {"palm": ["palm", "fan palm", "washingtonia"], "olive": ["olive", "olive tree"]}
+MODELS = os.path.join(ROOT, "assets", "models")
+
+# sky-only HDRIs ("puresky": no ground) become the visible sky with real clouds; sunset ones match the golden hour
+HDRI_WORDS = ["puresky", "sunset", "golden", "evening", "clouds", "partly cloudy"]
 
 
 def get(url, binary=False, tries=4):
@@ -129,6 +135,27 @@ def fetch_texture(key, aid, idx, res):
     return got, size_m
 
 
+def fetch_model(kind, aid, res):
+    """Download a Poly Haven model as glTF (+ its texture files) into assets/models/<kind>/<id>/."""
+    files = get(f"{API}/files/{aid}")
+    node = files.get("gltf", {})
+    pick = node.get(res) or node.get("2k") or node.get("1k") or next(iter(node.values()), None)
+    if not pick or "gltf" not in pick:
+        return False
+    g = pick["gltf"]
+    out = os.path.join(MODELS, kind, aid)
+    os.makedirs(out, exist_ok=True)
+    main_file = os.path.join(out, os.path.basename(g["url"]))
+    if not os.path.exists(main_file):
+        open(main_file, "wb").write(get(g["url"], binary=True))
+    for rel, inc in g.get("include", {}).items():
+        dst = os.path.join(out, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if not os.path.exists(dst):
+            open(dst, "wb").write(get(inc["url"], binary=True))
+    return True
+
+
 def main(argv):
     res = argv[argv.index("--res") + 1] if "--res" in argv else "2k"
     only = argv[argv.index("--only") + 1:] if "--only" in argv else None
@@ -155,6 +182,17 @@ def main(argv):
         print(f"     {', '.join(got.values())}  tile {size:.2f} m")
         credits.append(f"- `{key}`: Poly Haven **{tidx[aid].get('name')}** (CC0) https://polyhaven.com/a/{aid}")
     if not only:
+        midx = index("models")
+        for kind, words in WANTED_MODELS.items():
+            mid = forced.get(kind) or best(midx, words)
+            if not mid:
+                print(f"  model {kind:6s} -> no free match on Poly Haven. Download one from Fab (Megascans/Megaplants),"
+                      f" BlenderKit or Sketchfab and put the .glb/.fbx/.blend in assets/models/{kind}/")
+                continue
+            print(f"  model {kind:6s} -> {mid}  ({midx[mid].get('name')})")
+            if not listing and fetch_model(kind, mid, res):
+                credits.append(f"- model `{kind}`: Poly Haven **{midx[mid].get('name')}** (CC0) "
+                               f"https://polyhaven.com/a/{mid}")
         hidx = index("hdris")
         hid = forced.get("hdri") or best(hidx, HDRI_WORDS)
         print(f"  HDRI -> {hid}")

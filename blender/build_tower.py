@@ -59,6 +59,7 @@ def parse_args(argv=None):
 ARGS = parse_args()
 SPEC = json.load(open(ARGS["spec"], encoding="utf-8"))
 MATS = {}
+VEG_POINTS = []        # (kind, level, x, y, z, height): lets asset_swap.py put real plant models in their place
 
 
 # ----------------------------------------------------------------------------- builder
@@ -100,11 +101,13 @@ class Builder:
 
     def olive(self, level, x, y, z, height, seed, spread=1.0):
         rnd = random.Random(seed)
+        VEG_POINTS.append(("olive", level, x + self.offset[0], y + self.offset[1], z, height))
         veg_lib.olive(self._bm(level, "olive_trunks", "palm_trunk"), self._bm(level, "olive_crowns", "olive_crown"),
                       x + self.offset[0], y + self.offset[1], z, height, rnd, spread)
 
     def palm(self, level, x, y, z, height, seed):
         rnd = random.Random(seed)
+        VEG_POINTS.append(("palm", level, x + self.offset[0], y + self.offset[1], z, height))
         veg_lib.palm(self._bm(level, "palm_trunks", "palm_trunk"), self._bm(level, "palm_fronds", "palm_crown"),
                      x + self.offset[0], y + self.offset[1], z, height, rnd,
                      bm_skirt=self._bm(level, "palm_skirts", "palm_skirt"))
@@ -731,6 +734,7 @@ def build(args=None, reset=True):
     MATS.clear()
     MATS.update(materials_lib.build_library(SPEC))
     rows, roof_z = floor_table()
+    VEG_POINTS.clear()
     B = Builder()
     build_site(B, ARGS["proxies"])
     build_podium(B, rows)
@@ -742,6 +746,7 @@ def build(args=None, reset=True):
         c = LEVEL_COLS.get(r["level"])
         if c is not None:
             c["elevation_m"], c["height_m"], c["program"] = r["z"], r["height"], r["program"]
+    sc["veg_points"] = json.dumps([[round(v, 3) if isinstance(v, float) else v for v in p] for p in VEG_POINTS])
     build_lighting(sc, ARGS["dusk"])
     build_cameras(sc)
     render_settings(sc)
