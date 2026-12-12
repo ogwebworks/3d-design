@@ -78,11 +78,19 @@ Folder layout:
 ├── spec/building_spec.json      ← single source of truth (dimensions, floors, palette, cameras, 360 nodes)
 ├── docs/                        ← this guide + design bible + prompts + pipeline + assets
 ├── blender/
-│   ├── build_tower.py           ← generates the full building from the spec
-│   ├── render_views.py          ← stills / 360 panoramas / animations
+│   ├── build_all.py             ← ONE COMMAND: tower + interiors + background → meridian_detailed.blend
+│   ├── build_tower.py           ← shell, podium, site, sun + sky, cameras (fitted to your images)
+│   ├── build_interiors.py       ← furnished Unit A/B, lobby, gym, sky lounge, penthouse; REF_ cameras
+│   ├── build_background.py      ← 3D city carpet + ground + 360° LA cyclorama
+│   ├── materials_lib.py         ← 56 PBR materials (procedural, or scanned if downloaded)
+│   ├── veg_lib.py               ← procedural palms, olives, street trees
+│   ├── fetch_assets.py          ← downloads CC0 scanned textures + HDRI from Poly Haven
+│   ├── render_views.py          ← stills / REF matches / 360 panoramas / animations
 │   ├── export_web.py            ← glb + metadata for the website
 │   └── out/                     ← .blend files (created)
-├── reference_images/            ← your AI images go here (by set, named by shot ID)
+├── tools/make_cyclorama.py      ← builds the LA horizon backdrop from your own reference images
+├── assets/backdrop/             ← la_cyclorama.png (generated, committed)
+├── reference_images/            ← your 71 AI images (by set, named by shot ID)
 ├── renders/                     ← render output (created)
 └── web/                         ← the walkthrough website (three.js)
     ├── index.html, app.js
@@ -101,39 +109,68 @@ git push
 ```
 Then tell me they're there (or upload them in chat). That starts the detailing work in doc 03.
 
-## 5. Phase 3: Build the base model (5 minutes)
+## 5. Phase 3: Build the detailed model (one command, a few minutes)
 
+Your 71 images are already analysed and built in (see **docs/06_IMAGE_ANALYSIS.md**), so you don't model
+anything by hand to get the full scene.
+
+**Optional first: scanned textures + HDRI (recommended, free, ~350 MB).** Needs Python 3.9+ only:
 ```powershell
-blender -b -P blender/build_tower.py -- --out blender/out/meridian_massing.blend
+python blender/fetch_assets.py --list
 ```
-Output: `[done] 208 objects … roof at 75.1 m, crown top at 79.1 m`.
-Open `blender/out/meridian_massing.blend`:
-* Collections: `MERIDIAN_WILSHIRE / Site, Context, Podium (LEVEL_L1, L2), Tower (LEVEL_L3 … L20, CROWN)`. Each object is named `L10__glass`, `L10__fins`, and so on.
-* Cameras: `CAM_hero_exterior`, `CAM_aerial_sw`, `CAM_aerial_ne_skyline`, `CAM_entry`, `CAM_pool_deck`, plus the animated `CAM_orbit` (600 frames) and `CAM_entry_walk` (720 frames).
-* Press **Numpad 0** to look through the active camera, and **Z → Rendered** to see Cycles.
+```powershell
+python blender/fetch_assets.py
+```
+That puts CC0 Poly Haven scans (travertine, oak, walnut, marble, terrazzo, plaster, bouclé, linen, jute,
+leather, asphalt, concrete) in `assets/textures/<material>/` and a golden-hour HDRI in `assets/hdri/`. Every
+material that finds scans switches from procedural to scanned automatically; the rest stay procedural.
+If you change a reference image's skyline, rebuild the backdrop: `pip install pillow numpy`, then
+`python tools/make_cyclorama.py`.
 
-**Change the design:** edit `spec/building_spec.json` (e.g. `"fin_spacing": 2.25`, a floor height, or plate sizes) and re-run.
-Flags: `--no-interiors`, `--no-context`, `--no-proxies`.
+**Build:**
+```powershell
+blender -b -P blender/build_all.py
+```
+Output ends with `[build_all] ~600 objects, ~1,300,000 faces … -> blender\out\meridian_detailed.blend`.
+Variants: `-- --dusk` (sun below the horizon, windows lit), `-- --fast` (no unit instancing and no city:
+a quick test), `-- --out other.blend`.
 
-**Checkpoint:** the Rendered viewport shows a golden-hour tower with balconies and a pool deck.
+Open `blender/out/meridian_detailed.blend`:
+* Collections: `MERIDIAN_WILSHIRE / Site, Podium (LEVEL_L1, L2), Tower (LEVEL_L3 … L20, CROWN), Interiors`, plus
+  `BACKGROUND` (city carpet, ground, cyclorama), `Cameras` and `Lights`. Objects are named `L10__glass`,
+  `L10__fins`, `FURN_sofa_curved` and so on.
+* **Exterior cameras** `CAM_hero_exterior` (EXT-01), `CAM_aerial_sw` (EXT-02), `CAM_aerial_ne_skyline` (EXT-03),
+  `CAM_entry` (EXT-04), `CAM_pool_deck` (AMN-07) and `CAM_north_hills` (EXT-09) each carry their reference image
+  as a 50 % overlay. Select one, press **Numpad 0**, and compare.
+* **Interior cameras** `REF_UA-01`, `REF_UA-02` … `REF_AMN-01`, `REF_PH-01` do the same for the interiors.
+* Animated `CAM_orbit` (600 frames) and `CAM_entry_walk` (720 frames).
+* Press **Z → Rendered** to see Cycles.
 
-## 6. Phase 4: Detailing (from your images)
-Do this in a **copy**: *File → Save As → `blender/out/meridian_detailed.blend`*. Never hand-edit the generated
-massing file, because the script overwrites it.
+**Change the design:** edit `spec/building_spec.json` (e.g. `"fin_spacing": 2.25`, a floor height, a palette
+colour, a camera) and re-run `build_all.py`. Everything is parametric.
 
-Recommended structure, so 20 floors stay fast:
-* `assets/units/unit_A.blend`, `unit_B.blend` and `penthouse.blend`, each a furnished interior in its own file.
-* In the main file, use *File → Link* to bring each unit collection in, then place it on every floor with Geometry Nodes or linked duplicates (Alt+D). One file to edit updates every floor.
-* `assets/amenities/*.blend` for the lobby, gym, spa, pool deck and sky lounge.
-* Materials live in one `assets/materials.blend`, marked as an **Asset Library** (*Preferences → File Paths → Asset Libraries*), so every file uses identical materials.
+**Checkpoint:** `CAM_hero_exterior` in Rendered view shows the bronze-and-champagne tower at golden hour, with the
+palms of Wilshire and the mountains on the horizon.
 
-Then follow **doc 03 §3** (camera matching, facade, landscape, background, interiors, QC).
+## 6. Phase 4: Polishing (optional, by hand)
+The generated file is complete. These are upgrades for hero-quality close-ups. Do them in a **copy**
+(*File → Save As → `meridian_hero.blend`*), because `build_all.py` overwrites `meridian_detailed.blend`.
+
+* **Vegetation:** swap the procedural palms and olives (objects `*palm_*`, `*olive_*`) for scanned plants
+  (Megascans on Fab, Poly Haven, BlenderKit; see doc 04) using Geometry Nodes "Instance on Points".
+* **Furniture:** replace `FURN_*` pieces with downloaded models of the same type (the DET sheets name them).
+  Replacing a piece inside `UNIT_A_furniture` / `UNIT_B_furniture` updates all floors, because the other
+  floors are instances.
+* **Camera fine-match:** for pixel-level matches, use fSpy on a reference image (doc 03 §3.1) and copy the
+  camera values into the spec.
+* Materials live in the file. Mark it as an **Asset Library** (*Preferences → File Paths → Asset Libraries*)
+  so other files can reuse them.
 
 Performance tips:
-* Use **instances** for chairs, fins, palms and mullions: thousands of copies cost almost nothing.
+* Unit furniture is already **instanced** on all typical floors: 76 instances cost almost nothing.
 * Use **Simplify** (*Render Properties → Simplify*) for viewport speed, and **Texture Limit 2048** in the viewport.
 * Turn on persistent data (*Cycles → Performance → Persistent Data*) for animation.
-* Hide the **Context** collection while working on interiors.
+* Hide the **BACKGROUND** collection while working on interiors (it holds 1.2 M faces).
 
 ## 7. Phase 5: Render
 
@@ -141,6 +178,11 @@ Performance tips:
 ```powershell
 blender -b blender/out/meridian_detailed.blend -P blender/render_views.py -- stills
 ```
+Interior matches of your reference shots, plus side-by-side "render | reference" sheets:
+```powershell
+blender -b blender/out/meridian_detailed.blend -P blender/render_views.py -- refs --compare
+```
+(`--compare` needs Pillow in Blender's Python: `"<blender folder>\5.3\python\bin\python.exe" -m pip install pillow`.)
 Output goes to `renders/stills/`. Draft quickly with `--pct 50 --samples 64`, or render one view with `--only hero_exterior`.
 
 ### 7.2 360° panoramas (for the web tour)
@@ -174,8 +216,14 @@ set sky strength to 0.05 and turn on the emissive "lived-in" windows. Render the
 blender -b blender/out/meridian_detailed.blend -P blender/export_web.py
 ```
 ```powershell
-npx @gltf-transform/cli optimize web/models/meridian.glb web/models/meridian.glb --compress draco --texture-compress webp --texture-size 2048
+npx @gltf-transform/cli dedup web/models/meridian.glb web/models/meridian.glb
 ```
+```powershell
+npx @gltf-transform/cli draco web/models/meridian.glb web/models/meridian.glb
+```
+That takes the export from ~17 MB to ~1 MB. Don't use `optimize` with its defaults: it joins meshes, which
+removes the per-floor `L10__…` names the floor picker relies on. The exporter flattens procedural materials
+to their palette colours (glTF can't carry node colours) and skips the background city.
 **Web budget:** under 25 MB for the glb, under 500k triangles in the exported model. The exporter skips the
 context and ground. For the real-time model, **bake** lighting into textures (*Cycles → Bake → Combined*) for the podium and
 interiors you want to show in real time, or keep real-time to the exterior and use 360° panos for interiors (recommended).
@@ -237,7 +285,10 @@ Custom domain: buy one (e.g. themeridianwilshire.com, after checking it's not so
 | Website blank when double-clicking index.html | Run `python -m http.server` in `web/` (browsers block file:// loads) |
 | 360° view says "No panorama yet" | Render it: `render_views.py -- panos --only <id>` |
 | Fireflies or noise | More samples, turn caustics off (already off), clamp indirect to 10, keep OptiX denoise on |
-| glb too big | Use the `gltf-transform optimize` command with `--texture-size 1024`, and decimate distant props |
+| glb too big | Run `gltf-transform dedup` then `draco` (§8.1); with scanned textures add `gltf-transform resize --width 1024 --height 1024` |
+| Interiors too dark | Interior cameras carry an `exposure` property (+1.3 EV) that `render_views.py` applies. In the viewport, set *Color Management → Exposure* to 1.3 |
+| Backdrop looks darker than the sky | Select `BG_cyclorama`, material `M_cyclorama`, raise Emission Strength (1.0 → 1.5) |
+| Website models are white | Re-export with the current `export_web.py` (it flattens procedural materials to palette colours) |
 
 ## 12. Budget summary
 

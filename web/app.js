@@ -80,7 +80,9 @@ async function loadGLB() {
     const lvl = o.userData.level || o.parent?.userData?.level || (o.name.split('__')[0]);
     const mats = [].concat(o.material);
     for (const m of mats) {                             // glass: make it read as glass in real-time
-      if (/glass|water/i.test(m.name)) { m.transparent = true; m.opacity = /rail/i.test(m.name) ? 0.25 : 0.55; m.metalness = 0.1; m.roughness = 0.05; m.depthWrite = false; }
+      if (/bronze_lowe/i.test(m.name)) {          // tower curtain wall: reads bronze from outside (EXT-01 / DET-00)
+        m.color.set(0x5a4936); m.transparent = true; m.opacity = 0.82; m.metalness = 0.55; m.roughness = 0.08; m.depthWrite = false;
+      } else if (/glass|water/i.test(m.name)) { m.transparent = true; m.opacity = /rail/i.test(m.name) ? 0.25 : 0.55; m.metalness = 0.1; m.roughness = 0.05; m.depthWrite = false; }
     }
     register(o, lvl);
   });
@@ -118,7 +120,8 @@ for (const f of [...meta.floors].reverse()) {
 
 function setLook(level, mode) {   // mode: 'normal' | 'dim' | 'hidden' | 'hi'
   for (const m of levelMeshes[level] || []) {
-    m.visible = mode !== 'hidden';
+    // in cut-away, the selected floor drops its ceiling so its furnished units are visible from above
+    m.visible = mode !== 'hidden' && !(mode === 'hi' && cutaway && /ceiling/i.test(m.name));
     for (const mat of [].concat(m.material)) {
       const b = mat.userData.base;
       mat.transparent = mode === 'dim' ? true : b.transparent;

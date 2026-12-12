@@ -10,3 +10,8 @@ Thumbs.db
 .vscode/
 node_modules/
 __pycache__/
+
+# downloaded by blender/fetch_assets.py (large, re-downloadable)
+assets/textures/
+assets/hdri/
+assets/DOWNLOADED_CREDITS.md

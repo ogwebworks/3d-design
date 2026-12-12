@@ -192,7 +192,7 @@
       "height": 3.8,
       "plate": [
         36,
-        24
+        22
       ],
       "type": "penthouse",
       "program": "Penthouse level: 2 residences (PH-W, PH-E), 4BR, wrap-around terraces"
@@ -203,7 +203,7 @@
       "height": 3.8,
       "plate": [
         36,
-        24
+        22
       ],
       "type": "penthouse",
       "program": "Penthouse level"
@@ -214,7 +214,7 @@
       "height": 3.8,
       "plate": [
         36,
-        24
+        22
       ],
       "type": "penthouse",
       "program": "Penthouse level"
@@ -225,14 +225,14 @@
       "height": 4.5,
       "plate": [
         30,
-        20
+        18
       ],
       "type": "sky_lounge",
       "program": "Sky lounge & bar, private event room, open-air observation terrace with fire lounge and 360-degree views"
     }
   ],
   "roof": 75.1,
-  "crown_height": 4.0,
+  "crown_height": 4.5,
   "units": {
     "A": {
       "name": "Residence A - 2 Bedroom + Den, corner",
@@ -287,7 +287,70 @@
           2.0
         ]
       },
-      "balcony": "L-shaped corner wrap balcony, 2.4 m deep, 6 m along the long face + 7 m along the short face, ~37 m2"
+      "balcony": "Corner balcony ears: 7.7 m along the long face + 5.5 m along the short face, 2.2 m deep (~29 m2; PLAN-01 labels 24 m2)",
+      "plan_SW": {
+        "living": [
+          -21,
+          -13,
+          -16.2,
+          -7.6
+        ],
+        "dining": [
+          -16.2,
+          -13,
+          -12.8,
+          -7.6
+        ],
+        "kitchen": [
+          -21,
+          -7.6,
+          -12.8,
+          -4.2
+        ],
+        "primary_bedroom": [
+          -12.8,
+          -13,
+          -8.8,
+          -7.8
+        ],
+        "primary_bath": [
+          -12.8,
+          -7.8,
+          -8.8,
+          -5.0
+        ],
+        "foyer": [
+          -12.8,
+          -5.0,
+          -8.8,
+          -3.2
+        ],
+        "bedroom2": [
+          -21,
+          -4.2,
+          -16.8,
+          0
+        ],
+        "bath2": [
+          -16.8,
+          -4.2,
+          -14.4,
+          -1.6
+        ],
+        "den": [
+          -14.4,
+          -4.2,
+          -10.6,
+          0
+        ],
+        "powder_laundry": [
+          -10.6,
+          -3.2,
+          -8.8,
+          0
+        ],
+        "note": "rectangles [x0,y0,x1,y1] for unit A_SW, digitised from PLAN-01 (unit 04) and PLAN-02"
+      }
     },
     "B": {
       "name": "Residence B - 1 Bedroom + Study, mid-facade",
@@ -330,7 +393,52 @@
           1.6
         ]
       },
-      "balcony": "Straight balcony, 12 m long x 1.8 m deep, ~22 m2"
+      "balcony": "Straight balcony, 14 m long x 1.5 m deep, ~21 m2 (PLAN-01 shows 16 m2)",
+      "plan_S": {
+        "bedroom": [
+          -8.8,
+          -13,
+          -4.6,
+          -9.2
+        ],
+        "bath": [
+          -8.8,
+          -9.2,
+          -5.6,
+          -6.3
+        ],
+        "study": [
+          -4.6,
+          -13,
+          -2.0,
+          -10.4
+        ],
+        "living": [
+          -2.0,
+          -13,
+          4.8,
+          -8.4
+        ],
+        "kitchen": [
+          -4.6,
+          -10.4,
+          4.8,
+          -6.3
+        ],
+        "closet_laundry": [
+          4.8,
+          -9.0,
+          8.8,
+          -6.3
+        ],
+        "dining": [
+          4.8,
+          -13,
+          8.8,
+          -9.0
+        ],
+        "note": "unit B_S digitised from PLAN-01 (unit 05) / PLAN-03"
+      }
     },
     "PH": {
       "name": "Penthouse - 4 Bedroom, half-floor",
@@ -395,31 +503,77 @@
     }
   },
   "podium": {
-    "footprint": [
-      56,
-      40
-    ],
-    "offset": [
-      0,
-      0
+    "blocks": [
+      {
+        "name": "tower_base",
+        "x": [
+          -24,
+          24
+        ],
+        "y": [
+          -16,
+          15
+        ],
+        "note": "travertine base under/around the tower"
+      },
+      {
+        "name": "pool_wing",
+        "x": [
+          2,
+          40
+        ],
+        "y": [
+          -34,
+          -16
+        ],
+        "note": "south-east wing; its roof is the L3 pool deck"
+      },
+      {
+        "name": "east_wing",
+        "x": [
+          24,
+          40
+        ],
+        "y": [
+          -16,
+          8
+        ],
+        "note": "east wing (spa/fitness) - roof is deck/cabanas"
+      }
     ],
     "levels": [
       "L1",
       "L2"
     ],
     "cladding": "travertine_podium",
-    "storefront": "Full-height glazing on south & east faces of L1 set in dark_bronze_metal frames",
+    "storefront": "L1 full-height glazing in dark-bronze frames between 1.2 m travertine piers every 6 m; L2 travertine with 1.4 m vertical slot windows every 3 m (EXT-01/07)",
     "porte_cochere": {
       "position": [
-        0,
-        -24
+        -11,
+        -20
       ],
       "size": [
         18,
         8
       ],
       "height": 6.0,
-      "note": "Cantilevered champagne-aluminium canopy with warm-lit wood-slat soffit"
+      "note": "champagne fascia, walnut-tone slat soffit with linear warm LEDs (EXT-04)"
+    },
+    "pool": {
+      "x": [
+        9,
+        34
+      ],
+      "y": [
+        -30,
+        -25
+      ],
+      "spa_center": [
+        37,
+        -27.5
+      ],
+      "spa_radius": 1.6,
+      "cabanas_y": -21.5
     }
   },
   "panorama_nodes": [
@@ -427,8 +581,8 @@
       "id": "lobby",
       "level": "L1",
       "xy": [
-        0,
-        -10
+        -12,
+        -8
       ],
       "eye": 1.6
     },
@@ -436,8 +590,8 @@
       "id": "fitness",
       "level": "L2",
       "xy": [
-        -15,
-        8
+        32,
+        0
       ],
       "eye": 1.6
     },
@@ -445,8 +599,8 @@
       "id": "pool_deck",
       "level": "L3",
       "xy": [
-        -18,
-        -14
+        14,
+        -22
       ],
       "eye": 1.6,
       "outdoor": true
@@ -455,8 +609,8 @@
       "id": "unitA_living",
       "level": "L10",
       "xy": [
-        -15,
-        -8
+        -17.5,
+        -9.5
       ],
       "eye": 1.6
     },
@@ -464,8 +618,8 @@
       "id": "unitA_kitchen",
       "level": "L10",
       "xy": [
-        -12,
-        -4
+        -15,
+        -6
       ],
       "eye": 1.6
     },
@@ -473,8 +627,17 @@
       "id": "unitA_primary",
       "level": "L10",
       "xy": [
-        -17,
-        6
+        -10.6,
+        -9.8
+      ],
+      "eye": 1.6
+    },
+    {
+      "id": "unitA_bath",
+      "level": "L10",
+      "xy": [
+        -10.8,
+        -6.4
       ],
       "eye": 1.6
     },
@@ -482,8 +645,8 @@
       "id": "unitB_living",
       "level": "L10",
       "xy": [
-        0,
-        -9
+        1.5,
+        -10.5
       ],
       "eye": 1.6
     },
@@ -492,7 +655,7 @@
       "level": "L18",
       "xy": [
         -10,
-        -6
+        -4
       ],
       "eye": 1.6
     },
@@ -500,8 +663,8 @@
       "id": "PH_terrace",
       "level": "L17",
       "xy": [
-        -19.5,
-        -12.4
+        -6,
+        -11.2
       ],
       "eye": 1.6,
       "outdoor": true
@@ -511,9 +674,19 @@
       "level": "L20",
       "xy": [
         0,
-        0
+        3
       ],
       "eye": 1.6
+    },
+    {
+      "id": "sky_terrace",
+      "level": "L20",
+      "xy": [
+        -16.5,
+        -7.5
+      ],
+      "eye": 1.6,
+      "outdoor": true
     }
   ]
 }

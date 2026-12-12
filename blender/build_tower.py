@@ -1,28 +1,24 @@
 """
-build_tower.py - procedural generator for "The Meridian Wilshire" (20-storey LA tower).
+build_tower.py - procedural shell of "The Meridian Wilshire", fitted to the 71 reference images.
 
-Reads ../spec/building_spec.json (the single source of truth) and builds:
-  * site (ground, Wilshire Blvd, sidewalks, driveway, palm/olive PROXIES)
-  * 2-level travertine podium with storefront, porte-cochere canopy, podium-roof pool deck
-  * 18 tower floors (L3-L20): slabs, curtain wall glass, mullions, champagne fins,
-    balconies + frameless glass rails, setbacks at L17 and L20, lantern crown
-  * core + unit demising walls on residential floors (for interior work later)
-  * optional generic context massing (stand-in for neighbouring towers)
-  * golden-hour sun (real solar position for LA) + physical sky
-  * hero / aerial / entry / pool cameras + an orbit flythrough and an entry walk-in camera
+Reads ../spec/building_spec.json (single source of truth) and builds:
+  * site: parcel, Wilshire Blvd (6 lanes + median), sidewalks, driveway, forecourt planters, procedural palms/olives (veg_lib.py)
+  * L-shaped travertine podium (tower base + south-east pool wing + east wing), L1 bronze storefront between
+    travertine piers, L2 vertical slot windows, porte-cochere with lit slat soffit (EXT-01/04/07)
+  * podium-roof L3 deck: 25 m lap pool, round spa, cabanas, olive planters, glass rail (EXT-12, AMN-07)
+  * tower L3-L20: slabs, bronze curtain wall, mullions, MAJOR (3 m) + MINOR (1.5 m) champagne fins,
+    PLAN-01 corner balcony "ears" + 14 m centre balconies, L17 south setback terrace with pergola and plunge
+    pools, L18/L19 end balconies, L20 sky lounge with terrace, open fin-pergola crown (EXT-10)
+  * core + demising walls on typical floors (PLAN-01)
+  * neighbour massing along the Wilshire corridor (sight-lines kept clear)
+  * golden-hour sun (real LA solar position) + physical sky, cameras from the spec, orbit + walk-in paths
   * Cycles + AgX render settings
 
-Every object is named "<LEVEL>__<part>" (e.g. L10__glass) and carries a custom property
-"level", so the web viewer can highlight / isolate floors.
+Objects are named "<LEVEL>__<part>" and carry a "level" custom property (used by the web viewer).
 
-Run (Blender 4.2 LTS, 5.2 LTS or 5.3 - tested headless with Blender 5.3.1):
-    blender -b -P blender/build_tower.py -- --out blender/out/meridian_massing.blend
-Options after "--":
-    --spec PATH        alternative spec json
-    --out PATH         .blend to save (default blender/out/meridian_massing.blend)
-    --no-interiors     skip core / demising walls
-    --no-context       skip the generic neighbour massing
-    --no-proxies       skip palm / olive proxy trees
+Run alone:   blender -b -P blender/build_tower.py -- --out blender/out/meridian_massing.blend
+Or (recommended) everything at once:  blender -b -P blender/build_all.py
+Options: --spec PATH  --out PATH  --no-interiors  --no-context  --no-proxies  --dusk
 """
 import bpy
 import bmesh
@@ -31,92 +27,41 @@ import math
 import os
 import random
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import materials_lib  # noqa: E402
+import veg_lib  # noqa: E402
 
 
-# ----------------------------------------------------------------------------- args
-def parse_args():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+def parse_args(argv=None):
+    argv = argv if argv is not None else (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     a = {"spec": os.path.join(ROOT, "spec", "building_spec.json"),
          "out": os.path.join(HERE, "out", "meridian_massing.blend"),
-         "interiors": True, "context": True, "proxies": True}
+         "interiors": True, "context": True, "proxies": True, "dusk": False}
     i = 0
     while i < len(argv):
         k = argv[i]
-        if k == "--spec":
-            a["spec"] = argv[i + 1]; i += 1
-        elif k == "--out":
-            a["out"] = argv[i + 1]; i += 1
-        elif k == "--no-interiors":
-            a["interiors"] = False
-        elif k == "--no-context":
-            a["context"] = False
-        elif k == "--no-proxies":
-            a["proxies"] = False
+        if k in ("--spec", "--out"):
+            a[k[2:]] = argv[i + 1]; i += 1
+        elif k == "--no-interiors": a["interiors"] = False
+        elif k == "--no-context": a["context"] = False
+        elif k == "--no-proxies": a["proxies"] = False
+        elif k == "--dusk": a["dusk"] = True
         i += 1
     return a
 
 
 ARGS = parse_args()
-with open(ARGS["spec"], "r", encoding="utf-8") as fh:
-    SPEC = json.load(fh)
-
-
-# ----------------------------------------------------------------------------- helpers
-def srgb_to_linear(c):
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def hex_rgba(h):
-    h = h.lstrip("#")
-    return tuple(srgb_to_linear(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4)) + (1.0,)
-
-
-def set_input(node, names, value):
-    """Principled BSDF socket names changed between versions; try each alias."""
-    for n in names if isinstance(names, (list, tuple)) else [names]:
-        s = node.inputs.get(n)
-        if s is not None:
-            s.default_value = value
-            return True
-    return False
-
-
+SPEC = json.load(open(ARGS["spec"], encoding="utf-8"))
 MATS = {}
 
 
-def material(key, base_hex=None, rough=0.5, metal=0.0, glass=False, emission=None, alpha=1.0):
-    if key in MATS:
-        return MATS[key]
-    pal = SPEC["palette"].get(key, {})
-    base_hex = base_hex or pal.get("hex", "#808080")
-    rough = pal.get("roughness", rough)
-    metal = pal.get("metallic", metal)
-    m = bpy.data.materials.new("M_" + key)
-    m.use_nodes = True
-    bsdf = m.node_tree.nodes.get("Principled BSDF")
-    m.diffuse_color = hex_rgba(base_hex)
-    set_input(bsdf, "Base Color", hex_rgba(base_hex))
-    set_input(bsdf, "Roughness", rough)
-    set_input(bsdf, "Metallic", metal)
-    if glass:
-        set_input(bsdf, ["Transmission Weight", "Transmission"], 1.0)
-        set_input(bsdf, "IOR", 1.52)
-        m.diffuse_color = hex_rgba(base_hex)[:3] + (0.35,)
-    if emission:
-        set_input(bsdf, ["Emission Color", "Emission"], hex_rgba(emission))
-        set_input(bsdf, "Emission Strength", 3.0)
-    if alpha < 1.0:
-        set_input(bsdf, "Alpha", alpha)
-    m["spec_key"] = key
-    MATS[key] = m
-    return m
-
-
+# ----------------------------------------------------------------------------- builder
 def get_collection(name, parent=None):
     col = bpy.data.collections.get(name)
     if col is None:
@@ -126,25 +71,43 @@ def get_collection(name, parent=None):
 
 
 class Builder:
-    """Accumulates boxes into one bmesh per (level, part) -> one object each."""
+    """Accumulates boxes/cylinders into one bmesh per (level, part, material) -> one object each."""
 
     def __init__(self):
         self.parts = {}
+        self.offset = (0.0, 0.0)
 
-    def box(self, level, part, mat_key, center, size):
+    def _bm(self, level, part, mat):
+        key = (level, part, mat)
+        if key not in self.parts:
+            self.parts[key] = bmesh.new()
+        return self.parts[key]
+
+    def box(self, level, part, mat, center, size):
         sx, sy, sz = (max(abs(v), 1e-4) for v in size)
-        key = (level, part, mat_key)
-        bm = self.parts.get(key)
-        if bm is None:
-            bm = bmesh.new()
-            self.parts[key] = bm
-        mtx = Matrix.Translation(Vector(center)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
-        bmesh.ops.create_cube(bm, size=1.0, matrix=mtx)
+        c = (center[0] + self.offset[0], center[1] + self.offset[1], center[2])
+        mtx = Matrix.Translation(Vector(c)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        bmesh.ops.create_cube(self._bm(level, part, mat), size=1.0, matrix=mtx)
 
-    def box_minmax(self, level, part, mat_key, x0, y0, z0, x1, y1, z1):
-        self.box(level, part, mat_key,
-                 ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
-                 (x1 - x0, y1 - y0, z1 - z0))
+    def bb(self, level, part, mat, x0, y0, z0, x1, y1, z1):
+        self.box(level, part, mat, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+                 (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)))
+
+    def cyl(self, level, part, mat, center, radius, depth, segs=24):
+        c = (center[0] + self.offset[0], center[1] + self.offset[1], center[2])
+        bmesh.ops.create_cone(self._bm(level, part, mat), cap_ends=True, segments=segs, radius1=radius,
+                              radius2=radius, depth=depth, matrix=Matrix.Translation(Vector(c)))
+
+    def olive(self, level, x, y, z, height, seed, spread=1.0):
+        rnd = random.Random(seed)
+        veg_lib.olive(self._bm(level, "olive_trunks", "palm_trunk"), self._bm(level, "olive_crowns", "olive_crown"),
+                      x + self.offset[0], y + self.offset[1], z, height, rnd, spread)
+
+    def palm(self, level, x, y, z, height, seed):
+        rnd = random.Random(seed)
+        veg_lib.palm(self._bm(level, "palm_trunks", "palm_trunk"), self._bm(level, "palm_fronds", "palm_crown"),
+                     x + self.offset[0], y + self.offset[1], z, height, rnd,
+                     bm_skirt=self._bm(level, "palm_skirts", "palm_skirt"))
 
     def finalize(self, collection_for_level):
         objs = []
@@ -154,334 +117,404 @@ class Builder:
             bm.free()
             me.materials.append(MATS[mat_key])
             ob = bpy.data.objects.new(f"{level}__{part}", me)
-            ob["level"] = level
-            ob["part"] = part
+            ob["level"], ob["part"] = level, part
             collection_for_level(level).objects.link(ob)
             objs.append(ob)
         self.parts.clear()
         return objs
 
 
-# ----------------------------------------------------------------------------- scene reset
-def reset_scene():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = bpy.context.scene
-    sc.unit_settings.system = "METRIC"
-    sc.unit_settings.scale_length = 1.0
-    return sc
-
-
-# ----------------------------------------------------------------------------- materials
-def build_materials():
-    material("glass_bronze_lowe", glass=True)
-    material("clear_rail_glass", glass=True)
-    for k in ("champagne_aluminium", "warm_white_slab", "travertine_podium", "dark_bronze_metal",
-              "white_oak_floor", "warm_plaster_walls", "walnut_millwork", "pool_tile"):
-        material(k)
-    material("asphalt", "#2E2E30", rough=0.9)
-    material("concrete_sidewalk", "#B9B4AA", rough=0.85)
-    material("deck_pavers", "#CFC6B6", rough=0.7)
-    material("lawn_planting", SPEC["palette"]["landscape_green"]["hex"], rough=0.95)
-    material("palm_trunk", "#7A6A55", rough=0.9)
-    material("palm_crown", "#4F6B3A", rough=0.8)
-    material("olive_crown", "#8A9470", rough=0.8)
-    material("context_clay", "#C8C3BA", rough=0.8)
-    material("core_concrete", "#A8A49C", rough=0.9)
-    material("canopy_soffit_wood", "#9C7552", rough=0.6, emission="#FFD9A0")
-    material("pool_water", "#7FC4CF", rough=0.02, glass=True)
-    material("lane_paint", "#E8E4D8", rough=0.6)
-
-
-# ----------------------------------------------------------------------------- geometry
+# ----------------------------------------------------------------------------- helpers
 def floor_table():
     rows, z = [], 0.0
     for f in SPEC["floors"]:
-        rows.append(dict(f, z=z))
+        rows.append(dict(f, z=z, offset=f.get("offset", [0, 0])))
         z += f["height"]
     return rows, z
 
 
-def facade(B, lvl, z0, h, w, d, inset=0.15, fins=True, sides=("S", "N", "E", "W"), glass_only=False):
-    """Curtain wall: glass + mullions + optional vertical fins on a w x d rectangle."""
-    T = SPEC["tower"]
-    mod, fin_sp = T["curtain_wall_module"], T["fin_spacing"]
-    fin_d, fin_w = T["fin_depth"], T["fin_width"]
-    zg0, zg1 = z0 + 0.15, z0 + h - 0.30
-    hx, hy = w / 2, d / 2
-    gx, gy = hx - inset, hy - inset
-    for s in sides:
-        if s in ("S", "N"):
-            y = -gy if s == "S" else gy
-            B.box_minmax(lvl, "glass", "glass_bronze_lowe", -gx, y - 0.012, zg0, gx, y + 0.012, zg1)
-            if glass_only:
-                continue
-            n = int(round(w / mod))
-            for i in range(n + 1):
-                x = -hx + i * (w / n)
-                x = max(-gx, min(gx, x))
-                B.box(lvl, "mullions", "champagne_aluminium", (x, y, (zg0 + zg1) / 2), (0.06, 0.14, zg1 - zg0))
-            if fins:
-                nf = int(round(w / fin_sp))
-                out = -1 if s == "S" else 1
-                for i in range(nf + 1):
-                    x = -hx + i * (w / nf)
-                    B.box(lvl, "fins", "champagne_aluminium",
-                          (x, out * (hy + fin_d / 2 - 0.05), z0 + h / 2), (fin_w, fin_d, h))
-        else:
-            x = -gx if s == "W" else gx
-            B.box_minmax(lvl, "glass", "glass_bronze_lowe", x - 0.012, -gy, zg0, x + 0.012, gy, zg1)
-            if glass_only:
-                continue
-            n = int(round(d / mod))
-            for i in range(n + 1):
-                y = -hy + i * (d / n)
-                y = max(-gy, min(gy, y))
-                B.box(lvl, "mullions", "champagne_aluminium", (x, y, (zg0 + zg1) / 2), (0.14, 0.06, zg1 - zg0))
-            if fins:
-                nf = int(round(d / fin_sp))
-                out = -1 if s == "W" else 1
-                for i in range(nf + 1):
-                    y = -hy + i * (d / nf)
-                    B.box(lvl, "fins", "champagne_aluminium",
-                          (out * (hx + fin_d / 2 - 0.05), y, z0 + h / 2), (fin_d, fin_w, h))
+def row(rows, level):
+    return next(r for r in rows if r["level"] == level)
 
 
-def slab(B, lvl, z, w, d, mat="warm_white_slab", t=None, part="slab"):
+def rail_run(B, lvl, z, x0, y0, x1, y1, part="rail"):
+    h = SPEC["tower"]["railing_height"]
+    if abs(x1 - x0) >= abs(y1 - y0):
+        B.bb(lvl, part + "_glass", "clear_rail_glass", min(x0, x1), y0 - 0.01, z, max(x0, x1), y0 + 0.01, z + h)
+        B.bb(lvl, part + "_cap", "dark_bronze_metal", min(x0, x1), y0 - 0.025, z + h, max(x0, x1), y0 + 0.025, z + h + 0.04)
+    else:
+        B.bb(lvl, part + "_glass", "clear_rail_glass", x0 - 0.01, min(y0, y1), z, x0 + 0.01, max(y0, y1), z + h)
+        B.bb(lvl, part + "_cap", "dark_bronze_metal", x0 - 0.025, min(y0, y1), z + h, x0 + 0.025, max(y0, y1), z + h + 0.04)
+
+
+def rails_rect(B, lvl, z, x0, y0, x1, y1, sides="SNEW"):
+    if "S" in sides: rail_run(B, lvl, z, x0, y0, x1, y0)
+    if "N" in sides: rail_run(B, lvl, z, x0, y1, x1, y1)
+    if "W" in sides: rail_run(B, lvl, z, x0, y0, x0, y1)
+    if "E" in sides: rail_run(B, lvl, z, x1, y0, x1, y1)
+
+
+def balcony(B, lvl, z, x0, y0, x1, y1, sides):
+    B.bb(lvl, "balconies", "warm_white_slab", x0, y0, z - 0.25, x1, y1, z + 0.05)
+    rails_rect(B, lvl, z + 0.05, x0, y0, x1, y1, sides)
+
+
+def slab(B, lvl, z, w, d, t=None, part="slab", mat="warm_white_slab"):
     t = t or SPEC["tower"]["slab_edge_band"]
     B.box(lvl, part, mat, (0, 0, z - t / 2 + 0.15), (w + 0.1, d + 0.1, t))
 
 
-def rail_run(B, lvl, z, x0, y0, x1, y1):
-    """Frameless glass balustrade between two points (axis-aligned) + bronze cap."""
-    h = SPEC["tower"]["railing_height"]
-    if abs(x1 - x0) > abs(y1 - y0):
-        B.box_minmax(lvl, "rail_glass", "clear_rail_glass", min(x0, x1), y0 - 0.01, z, max(x0, x1), y0 + 0.01, z + h)
-        B.box_minmax(lvl, "rail_cap", "dark_bronze_metal", min(x0, x1), y0 - 0.025, z + h, max(x0, x1), y0 + 0.025, z + h + 0.04)
-    else:
-        B.box_minmax(lvl, "rail_glass", "clear_rail_glass", x0 - 0.01, min(y0, y1), z, x0 + 0.01, max(y0, y1), z + h)
-        B.box_minmax(lvl, "rail_cap", "dark_bronze_metal", x0 - 0.025, min(y0, y1), z + h, x0 + 0.025, max(y0, y1), z + h + 0.04)
+def facade(B, lvl, z0, h, w, d, inset=0.15, fins=True, minor=True, sides="SNEW"):
+    """Curtain wall glass + mullions + major/minor vertical fins (EXT-01/06 'pinstripe' look)."""
+    T = SPEC["tower"]
+    mod = T["curtain_wall_module"]
+    zg0, zg1 = z0 + 0.15, z0 + h - 0.30
+    hx, hy = w / 2, d / 2
+    gx, gy = hx - inset, hy - inset
+    for s in sides:
+        horiz = s in "SN"
+        length = w if horiz else d
+        n = max(1, int(round(length / mod)))
+        out = -1 if s in "SW" else 1
+        if horiz:
+            y = out * gy
+            B.bb(lvl, "glass", "glass_bronze_lowe", -gx, y - 0.012, zg0, gx, y + 0.012, zg1)
+        else:
+            x = out * gx
+            B.bb(lvl, "glass", "glass_bronze_lowe", x - 0.012, -gy, zg0, x + 0.012, gy, zg1)
+        B.bb(lvl, "transom", "champagne_aluminium", *((-gx, out * gy - 0.05, zg0 + 1.1, gx, out * gy + 0.05, zg0 + 1.16)
+                                                       if horiz else (out * gx - 0.05, -gy, zg0 + 1.1, out * gx + 0.05, gy, zg0 + 1.16)))
+        for i in range(n + 1):
+            t = -length / 2 + i * (length / n)
+            t = max(-(length / 2 - inset), min(length / 2 - inset, t))
+            if horiz:
+                B.box(lvl, "mullions", "champagne_aluminium", (t, out * gy, (zg0 + zg1) / 2), (0.06, 0.14, zg1 - zg0))
+            else:
+                B.box(lvl, "mullions", "champagne_aluminium", (out * gx, t, (zg0 + zg1) / 2), (0.14, 0.06, zg1 - zg0))
+            if not fins:
+                continue
+            major = (i % max(1, int(round(T["fin_spacing"] / mod)))) == 0
+            if not major and not minor:
+                continue
+            depth = T["fin_depth"] if major else T["minor_fin_depth"]
+            if horiz:
+                B.box(lvl, "fins", "champagne_aluminium", (t, out * (hy + depth / 2 - 0.05), z0 + h / 2), (T["fin_width"], depth, h))
+            else:
+                B.box(lvl, "fins", "champagne_aluminium", (out * (hx + depth / 2 - 0.05), t, z0 + h / 2), (depth, T["fin_width"], h))
 
 
-def balcony_rect(B, lvl, z, x0, y0, x1, y1, open_sides):
-    """Balcony slab (x0..x1, y0..y1) at floor level z, rails on listed sides (S,N,E,W)."""
-    B.box_minmax(lvl, "balconies", "warm_white_slab", x0, y0, z - 0.25, x1, y1, z + 0.05)
-    zr = z + 0.05
-    if "S" in open_sides: rail_run(B, lvl, zr, x0, y0, x1, y0)
-    if "N" in open_sides: rail_run(B, lvl, zr, x0, y1, x1, y1)
-    if "W" in open_sides: rail_run(B, lvl, zr, x0, y0, x0, y1)
-    if "E" in open_sides: rail_run(B, lvl, zr, x1, y0, x1, y1)
-
-
-def walls_rect(B, lvl, z0, h, x0, y0, x1, y1, t=0.2, part="walls", mat="warm_plaster_walls", plate=None):
-    """Walls on the 4 edges of a rectangle, skipping edges that lie on the facade line."""
+def walls_rect(B, lvl, z0, h, x0, y0, x1, y1, plate, t=0.2):
     hz = h - 0.3
-    hx, hy = plate if plate else (1e9, 1e9)
+    hx, hy = plate
     on = lambda v, lim: abs(abs(v) - lim) < 0.05
-    if not on(y0, hy): B.box_minmax(lvl, part, mat, x0, y0 - t / 2, z0, x1, y0 + t / 2, z0 + hz)
-    if not on(y1, hy): B.box_minmax(lvl, part, mat, x0, y1 - t / 2, z0, x1, y1 + t / 2, z0 + hz)
-    if not on(x0, hx): B.box_minmax(lvl, part, mat, x0 - t / 2, y0, z0, x0 + t / 2, y1, z0 + hz)
-    if not on(x1, hx): B.box_minmax(lvl, part, mat, x1 - t / 2, y0, z0, x1 + t / 2, y1, z0 + hz)
+    if not on(y0, hy): B.bb(lvl, "walls", "warm_plaster_walls", x0, y0 - t / 2, z0, x1, y0 + t / 2, z0 + hz)
+    if not on(y1, hy): B.bb(lvl, "walls", "warm_plaster_walls", x0, y1 - t / 2, z0, x1, y1 + t / 2, z0 + hz)
+    if not on(x0, hx): B.bb(lvl, "walls", "warm_plaster_walls", x0 - t / 2, y0, z0, x0 + t / 2, y1, z0 + hz)
+    if not on(x1, hx): B.bb(lvl, "walls", "warm_plaster_walls", x1 - t / 2, y0, z0, x1 + t / 2, y1, z0 + hz)
 
 
+def exposed_segments(blocks, bi, side):
+    """Parts of one podium block edge not shared with another block. Returns [(a, b)] along the edge."""
+    b = blocks[bi]
+    (x0, x1), (y0, y1) = b["x"], b["y"]
+    if side in "SN":
+        line, a, c = (y0 if side == "S" else y1), x0, x1
+    else:
+        line, a, c = (x0 if side == "W" else x1), y0, y1
+    segs = [(a, c)]
+    for j, o in enumerate(blocks):
+        if j == bi:
+            continue
+        (ox0, ox1), (oy0, oy1) = o["x"], o["y"]
+        if side in "SN":
+            touches = oy0 - 1e-6 <= line <= oy1 + 1e-6 and not (side == "S" and abs(oy0 - line) < 1e-6) \
+                and not (side == "N" and abs(oy1 - line) < 1e-6)
+            lo, hi = ox0, ox1
+        else:
+            touches = ox0 - 1e-6 <= line <= ox1 + 1e-6 and not (side == "W" and abs(ox0 - line) < 1e-6) \
+                and not (side == "E" and abs(ox1 - line) < 1e-6)
+            lo, hi = oy0, oy1
+        if not touches:
+            continue
+        new = []
+        for s0, s1 in segs:
+            if hi <= s0 or lo >= s1:
+                new.append((s0, s1)); continue
+            if lo > s0: new.append((s0, lo))
+            if hi < s1: new.append((hi, s1))
+        segs = new
+    return [s for s in segs if s[1] - s[0] > 0.5]
+
+
+# ----------------------------------------------------------------------------- site
 def build_site(B, proxies):
     S = SPEC["site"]
     yc, rw, sw = S["road_centerline_y"], S["wilshire_road_width"], S["sidewalk_width"]
-    B.box_minmax("SITE", "ground", "lawn_planting", -2500, -2500, -0.2, 2500, 2500, -0.02)
-    B.box_minmax("SITE", "road", "asphalt", -400, yc - rw / 2, -0.05, 400, yc + rw / 2, 0.0)
-    for k in range(-6, 7):                                  # lane markings
-        for lane in (-7.5, -3.75, 3.75, 7.5):
-            B.box_minmax("SITE", "lane_paint", "lane_paint", k * 30 - 1.5, yc + lane - 0.07, 0.0, k * 30 + 1.5, yc + lane + 0.07, 0.005)
-        B.box_minmax("SITE", "lane_paint", "lane_paint", k * 30 - 12, yc - 0.12, 0.0, k * 30 + 12, yc + 0.12, 0.005)
+    # urban ground pad around the parcel; beyond it build_background.py lays the street grid + city carpet
+    pbg = S["parcel_bounds"]
+    B.bb("SITE", "ground", "concrete_sidewalk", pbg["x"][0] - 12, yc - rw / 2 - sw - 2, -0.2, pbg["x"][1] + 12,
+         pbg["y"][1] + 12, -0.03)
+    pb0 = S["parcel_bounds"]
+    B.bb("SITE", "parcel_planting", "lawn_planting", pb0["x"][0], pb0["y"][0], -0.2, pb0["x"][1], pb0["y"][1], -0.01)
+    B.bb("SITE", "road", "asphalt", -600, yc - rw / 2, -0.05, 600, yc + rw / 2, 0.0)
+    for k in range(-20, 21):
+        for lane in (-10, -5, 5, 10):
+            B.bb("SITE", "lane_paint", "lane_paint", k * 30 - 1.5, yc + lane - 0.07, 0.0, k * 30 + 1.5, yc + lane + 0.07, 0.006)
+    B.bb("SITE", "median", "lawn_planting", -600, yc - 1.2, 0.0, 600, yc + 1.2, 0.18)
     y_n = yc + rw / 2
-    B.box_minmax("SITE", "sidewalk", "concrete_sidewalk", -400, y_n, -0.05, 400, y_n + sw, 0.15)
-    B.box_minmax("SITE", "sidewalk", "concrete_sidewalk", -400, yc - rw / 2 - sw, -0.05, 400, yc - rw / 2, 0.15)
+    B.bb("SITE", "sidewalk", "concrete_sidewalk", -600, y_n, -0.05, 600, y_n + sw, 0.15)
+    B.bb("SITE", "sidewalk", "concrete_sidewalk", -600, yc - rw / 2 - sw, -0.05, 600, yc - rw / 2, 0.15)
+    pb = S["parcel_bounds"]
+    B.bb("SITE", "forecourt", "deck_pavers", pb["x"][0], y_n + sw, -0.04, pb["x"][1], -16, 0.02)
     pc = SPEC["podium"]["porte_cochere"]
-    B.box_minmax("SITE", "driveway", "deck_pavers", pc["position"][0] - 7, y_n + sw, -0.03, pc["position"][0] + 7,
-                 pc["position"][1] + pc["size"][1] / 2, 0.02)
-    px, py = SPEC["site"]["parcel_size"]
-    B.box_minmax("SITE", "plaza", "deck_pavers", -px / 2, y_n + sw, -0.04, px / 2, -SPEC["podium"]["footprint"][1] / 2 + SPEC["podium"]["offset"][1], 0.01)
+    cx = pc["position"][0]
+    B.bb("SITE", "driveway", "asphalt", cx - 8, y_n + sw, -0.03, cx + 8, -16, 0.03)
+    # forecourt travertine planters along the frontage (EXT-01, EXT-07)
+    for x in list(range(int(pb["x"][0]) + 4, int(cx - 10), 7)) + list(range(int(cx + 12), int(pb["x"][1]) - 2, 7)):
+        B.bb("SITE", "planters", "travertine_podium", x - 2.6, y_n + sw + 0.6, 0.0, x + 2.6, y_n + sw + 2.4, 0.6)
+        if proxies:
+            B.olive("SITE", x, y_n + sw + 1.5, 0.6, 4.2, x * 7 + 1, 1.3)
     if not proxies:
         return
-    # palm proxies along Wilshire (replace with real palms - see docs/03)
-    for i in range(-10, 11):
-        x = i * 12.0
-        for y in (y_n + 1.2, yc - rw / 2 - 1.2):
-            hgt = 18 + (i * 7 % 5)
-            B.box("SITE", "PROXY_palm_trunk", "palm_trunk", (x, y, hgt / 2), (0.45, 0.45, hgt))
-            B.box("SITE", "PROXY_palm_crown", "palm_crown", (x, y, hgt + 0.6), (4.5, 4.5, 1.6))
-    for x in (-10, 10):                                     # olive proxies at entry
-        B.box("SITE", "PROXY_olive_trunk", "palm_trunk", (x, pc["position"][1] + 1, 1.0), (0.4, 0.4, 2.0))
-        B.box("SITE", "PROXY_olive_crown", "olive_crown", (x, pc["position"][1] + 1, 3.0), (4.0, 4.0, 2.4))
+    for i in range(-24, 25):                                   # Washingtonia robusta along Wilshire
+        x = i * 12.0 + 3
+        for y in (y_n + 1.0, yc - rw / 2 - 1.0):
+            hgt = 17 + (i * 7 % 6)
+            B.palm("SITE", x, y, 0.15, hgt, i * 31 + int(y))
 
 
+# ----------------------------------------------------------------------------- podium
 def build_podium(B, rows):
     P = SPEC["podium"]
-    w, d = P["footprint"]
-    ox, oy = P["offset"]
-    x0, x1, y0, y1 = ox - w / 2, ox + w / 2, oy - d / 2, oy + d / 2
+    blocks = P["blocks"]
     L1, L2, L3 = rows[0], rows[1], rows[2]
-    # L1 - storefront glazing in bronze frames, travertine end piers
-    lvl = "L1"
-    B.box_minmax(lvl, "slab", "travertine_podium", x0, y0, -0.02, x1, y1, 0.15)
-    B.box_minmax(lvl, "storefront_glass", "glass_bronze_lowe", x0 + 0.6, y0 + 0.3, 0.15, x1 - 0.6, y0 + 0.34, L1["height"] - 0.6)
-    B.box_minmax(lvl, "storefront_glass", "glass_bronze_lowe", x1 - 0.34, y0 + 0.6, 0.15, x1 - 0.3, y1 - 0.6, L1["height"] - 0.6)
-    B.box_minmax(lvl, "storefront_glass", "glass_bronze_lowe", x0 + 0.3, y0 + 0.6, 0.15, x0 + 0.34, y1 - 0.6, L1["height"] - 0.6)
-    B.box_minmax(lvl, "travertine", "travertine_podium", x0 + 0.6, y1 - 0.6, 0.0, x1 - 0.6, y1, L1["height"])  # north service wall
-    for k in range(int(w // 3) + 1):
-        x = x0 + 0.6 + k * ((w - 1.2) / int(w // 3))
-        B.box(lvl, "storefront_frames", "dark_bronze_metal", (x, y0 + 0.32, L1["height"] / 2), (0.09, 0.18, L1["height"]))
-    for k in range(int(d // 3) + 1):
-        y = y0 + 0.6 + k * ((d - 1.2) / int(d // 3))
-        for x in (x0 + 0.32, x1 - 0.32):
-            B.box(lvl, "storefront_frames", "dark_bronze_metal", (x, y, L1["height"] / 2), (0.18, 0.09, L1["height"]))
-    for (cx, cy) in ((x0 + 0.3, y0 + 0.3), (x1 - 0.3, y0 + 0.3), (x0 + 0.3, y1 - 0.3), (x1 - 0.3, y1 - 0.3)):
-        B.box(lvl, "travertine", "travertine_podium", (cx, cy, L1["height"] / 2), (0.6, 0.6, L1["height"]))
-    B.box_minmax(lvl, "travertine", "travertine_podium", x0, y0, L1["height"] - 0.6, x1, y1, L1["height"])  # head band
-    # porte-cochere canopy
+    h1, h2, zr = L1["height"], L2["height"], L3["z"]
+    tw, td = SPEC["tower"]["typical_plate"]
+    for bi, b in enumerate(blocks):
+        (x0, x1), (y0, y1) = b["x"], b["y"]
+        B.bb("L1", "slab", "terrazzo_cream", x0, y0, -0.02, x1, y1, 0.15)
+        B.bb("L2", "slab", "travertine_podium", x0, y0, h1 - 0.3, x1, y1, h1 + 0.15)
+        B.bb("L3", "deck", "deck_pavers", x0, y0, zr - 0.45, x1, y1, zr + 0.05)
+        for side in "SNEW":
+            for (a, c) in exposed_segments(blocks, bi, side):
+                horiz = side in "SN"
+                out = -1 if side in "SW" else 1
+                line = (y0 if side == "S" else y1) if horiz else (x0 if side == "W" else x1)
+                L = c - a
+
+                def put(level, part, mat, s0, s1, depth0, depth1, z0, z1):
+                    # depth measured inward from the facade line
+                    if horiz:
+                        yy0, yy1 = sorted((line - out * depth0, line - out * depth1))
+                        B.bb(level, part, mat, s0, yy0, z0, s1, yy1, z1)
+                    else:
+                        xx0, xx1 = sorted((line - out * depth0, line - out * depth1))
+                        B.bb(level, part, mat, xx0, s0, z0, xx1, s1, z1)
+                # L1: travertine piers every 6 m, bronze-framed storefront glass between, head band
+                n = max(1, int(round(L / 6.0)))
+                step = L / n
+                for k in range(n + 1):
+                    s = a + k * step
+                    put("L1", "travertine", "travertine_podium", max(a, s - 0.6), min(c, s + 0.6), 0.0, 0.6, 0.0, h1)
+                put("L1", "storefront_glass", "glass_bronze_lowe", a, c, 0.38, 0.42, 0.15, h1 - 0.7)
+                m = max(1, int(round(L / 1.5)))
+                for k in range(m + 1):
+                    s = a + k * (L / m)
+                    put("L1", "storefront_frames", "dark_bronze_metal", s - 0.04, s + 0.04, 0.33, 0.45, 0.15, h1 - 0.7)
+                put("L1", "storefront_frames", "dark_bronze_metal", a, c, 0.33, 0.45, 2.9, 2.98)
+                put("L1", "travertine", "travertine_podium", a, c, 0.0, 0.6, h1 - 0.7, h1)
+                # L2: travertine with 1.4 m vertical slot windows every 3 m
+                n2 = max(1, int(round(L / 3.0)))
+                st = L / n2
+                for k in range(n2):
+                    s = a + k * st
+                    put("L2", "travertine", "travertine_podium", s, s + st - 1.4, 0.0, 0.5, h1, h1 + h2)
+                    put("L2", "glass", "glass_bronze_lowe", s + st - 1.4, s + st, 0.25, 0.29, h1, h1 + h2)
+                    put("L2", "window_frames", "dark_bronze_metal", s + st - 1.42, s + st - 1.36, 0.2, 0.32, h1, h1 + h2)
+                put("L2", "travertine", "travertine_podium", a, c, -0.05, 0.5, h1 + h2 - 0.25, h1 + h2 + 0.6)  # parapet
+                # podium-roof rail just inside the parapet
+                if horiz:
+                    rail_run(B, "L3", zr + 0.05, a, line - out * 0.4, c, line - out * 0.4, "deck_rail")
+                else:
+                    rail_run(B, "L3", zr + 0.05, line - out * 0.4, a, line - out * 0.4, c, "deck_rail")
+    # porte-cochere (EXT-04): champagne fascia, slat soffit with linear LEDs, bronze columns
     pc = P["porte_cochere"]
     cx, cy = pc["position"]
     cw, cd = pc["size"]
-    B.box_minmax(lvl, "canopy", "champagne_aluminium", cx - cw / 2, cy - cd / 2, pc["height"] - 0.2, cx + cw / 2, cy + cd / 2, pc["height"] + 0.35)
-    B.box_minmax(lvl, "canopy_soffit", "canopy_soffit_wood", cx - cw / 2 + 0.2, cy - cd / 2 + 0.2, pc["height"] - 0.24, cx + cw / 2 - 0.2, cy + cd / 2 - 0.2, pc["height"] - 0.2)
+    hz = pc["height"]
+    B.bb("L1", "canopy", "champagne_aluminium", cx - cw / 2, cy - cd / 2, hz - 0.2, cx + cw / 2, cy + cd / 2, hz + 0.45)
+    for k in range(int(cw / 0.15)):
+        x = cx - cw / 2 + 0.3 + k * 0.15
+        if x > cx + cw / 2 - 0.3:
+            break
+        B.bb("L1", "canopy_soffit", "canopy_soffit_wood", x, cy - cd / 2 + 0.3, hz - 0.3, x + 0.09, cy + cd / 2 - 0.3, hz - 0.2)
+    for j in range(4):
+        y = cy - cd / 2 + 1.2 + j * (cd - 2.4) / 3
+        B.bb("L1", "canopy_leds", "led_warm", cx - cw / 2 + 0.6, y - 0.03, hz - 0.33, cx + cw / 2 - 0.6, y + 0.03, hz - 0.31)
     for sx in (-1, 1):
-        B.box(lvl, "canopy", "dark_bronze_metal", (cx + sx * (cw / 2 - 1.0), cy - cd / 2 + 0.6, pc["height"] / 2), (0.35, 0.35, pc["height"]))
-    # L2 - travertine piers with vertical slot windows
-    lvl = "L2"
-    z0, h = L2["z"], L2["height"]
-    B.box_minmax(lvl, "slab", "travertine_podium", x0, y0, z0 - 0.3, x1, y1, z0 + 0.15)
-    bay, slot = 3.0, 1.4
-    for side in ("S", "N", "E", "W"):
-        length = w if side in ("S", "N") else d
-        n = int(length // bay)
-        step = length / n
-        for k in range(n):
-            a = (x0 if side in ("S", "N") else y0) + k * step
-            pier = step - slot
-            if side in ("S", "N"):
-                yy = y0 if side == "S" else y1 - 0.5
-                B.box_minmax(lvl, "travertine", "travertine_podium", a, yy, z0, a + pier, yy + 0.5, z0 + h)
-                B.box_minmax(lvl, "glass", "glass_bronze_lowe", a + pier, yy + 0.2, z0, a + step, yy + 0.24, z0 + h)
-            else:
-                xx = x0 if side == "W" else x1 - 0.5
-                B.box_minmax(lvl, "travertine", "travertine_podium", xx, a, z0, xx + 0.5, a + pier, z0 + h)
-                B.box_minmax(lvl, "glass", "glass_bronze_lowe", xx + 0.2, a + pier, z0, xx + 0.24, a + step, z0 + h)
-    # podium roof = L3 deck: pavers, lap pool, spa, planters, glass rail
-    lvl = "L3"
-    zr = L3["z"]
-    B.box_minmax(lvl, "deck", "deck_pavers", x0, y0, zr - 0.45, x1, y1, zr + 0.05)
-    tw, td = SPEC["tower"]["typical_plate"]
-    pool_y0 = y0 + 2.0
-    B.box_minmax(lvl, "pool_tile", "pool_tile", -12.5 - 0.3, pool_y0 - 0.3, zr - 0.05, 12.5 + 0.3, pool_y0 + 5.3, zr + 0.08)
-    B.box_minmax(lvl, "pool_water", "pool_water", -12.5, pool_y0, zr - 0.04, 12.5, pool_y0 + 5.0, zr + 0.06)
-    B.box_minmax(lvl, "pool_tile", "pool_tile", 15.5, pool_y0, zr - 0.05, 19.5, pool_y0 + 4.0, zr + 0.45)       # spa
-    B.box_minmax(lvl, "pool_water", "pool_water", 15.8, pool_y0 + 0.3, zr, 19.2, pool_y0 + 3.7, zr + 0.47)
-    for (px, py) in ((-25, y0 + 3), (25, y0 + 3), (-25, 0), (25, 0), (-25, y1 - 3), (25, y1 - 3)):
-        B.box(lvl, "planters", "travertine_podium", (px, py, zr + 0.4), (2.4, 2.4, 0.8))
-        B.box(lvl, "PROXY_olive_crown", "olive_crown", (px, py, zr + 2.6), (2.8, 2.8, 2.2))
-    for (ax, ay, bx, by) in ((x0, y0, x1, y0), (x0, y1, x1, y1), (x0, y0, x0, y1), (x1, y0, x1, y1)):
-        rail_run(B, lvl, zr + 0.05, ax, ay, bx, by)
-    for i in range(6):                                      # cabanas (simple frames)
-        cxx = -24 + i * 4.2 if i < 3 else 12 + (i - 3) * 4.2
-        if abs(cxx) < tw / 2 + 1:
-            continue
-        B.box(lvl, "cabanas", "champagne_aluminium", (cxx, y1 - 2.5, zr + 1.4), (3.4, 2.6, 0.1))
+        B.bb("L1", "canopy_columns", "dark_bronze_metal", cx + sx * (cw / 2 - 1.2) - 0.18, cy - cd / 2 + 0.6, 0,
+             cx + sx * (cw / 2 - 1.2) + 0.18, cy - cd / 2 + 0.96, hz - 0.2)
+    # L3 podium roof: lap pool, spa, cabanas, loungers, olive planters (EXT-12, AMN-07)
+    pool = P["pool"]
+    (px0, px1), (py0, py1) = pool["x"], pool["y"]
+    B.bb("L3", "pool_tile", "pool_tile", px0 - 0.3, py0 - 0.3, zr - 0.06, px1 + 0.3, py1 + 0.3, zr + 0.07)
+    B.bb("L3", "pool_coping", "travertine_podium", px0 - 0.6, py0 - 0.6, zr + 0.0, px1 + 0.6, py0 - 0.3, zr + 0.09)
+    B.bb("L3", "pool_coping", "travertine_podium", px0 - 0.6, py1 + 0.3, zr + 0.0, px1 + 0.6, py1 + 0.6, zr + 0.09)
+    B.bb("L3", "pool_water", "pool_water", px0, py0, zr - 0.05, px1, py1, zr + 0.06)
+    sx_, sy_ = pool["spa_center"]
+    B.cyl("L3", "pool_tile", "pool_tile", (sx_, sy_, zr + 0.2), pool["spa_radius"] + 0.3, 0.5, 32)
+    B.cyl("L3", "pool_water", "pool_water", (sx_, sy_, zr + 0.25), pool["spa_radius"], 0.5, 32)
+    for i in range(5):                                          # cabanas: white frames + linen roof
+        x = px0 + 2 + i * 4.6
+        y = pool["cabanas_y"]
+        for dx in (-1.4, 1.4):
+            for dy in (-1.2, 1.2):
+                B.bb("L3", "cabana_frames", "matte_white_lacquer", x + dx - 0.05, y + dy - 0.05, zr, x + dx + 0.05, y + dy + 0.05, zr + 2.5)
+        B.bb("L3", "cabana_roof", "sheer_linen", x - 1.5, y - 1.3, zr + 2.5, x + 1.5, y + 1.3, zr + 2.56)
+        B.bb("L3", "cabana_bed", "oatmeal_linen", x - 1.0, y - 0.9, zr + 0.05, x + 1.0, y + 0.9, zr + 0.45)
+    for i in range(9):                                          # teak loungers along the pool's south edge
+        x = px0 + 1.2 + i * 2.7
+        B.bb("L3", "loungers", "teak", x - 0.35, py0 - 2.6, zr + 0.05, x + 0.35, py0 - 0.8, zr + 0.35)
+        B.bb("L3", "lounger_cushions", "oatmeal_linen", x - 0.33, py0 - 2.2, zr + 0.35, x + 0.33, py0 - 0.8, zr + 0.42)
+    # olive grid on the deck in front of the tower + perimeter planters
+    deck_trees = [(-20 + i * 6, -14.8) for i in range(4)] + [(26, -10 + j * 6) for j in range(3)] + [(36, 4), (30, 4)]
+    for (x, y) in deck_trees:
+        B.bb("L3", "planters", "travertine_podium", x - 1.1, y - 1.1, zr, x + 1.1, y + 1.1, zr + 0.75)
+        B.olive("L3", x, y, zr + 0.75, 3.6, int(x * 13 + y), 1.1)
+    for k in range(3):                                          # fire pits
+        B.cyl("L3", "fire_pits", "travertine_podium", (6 + k * 6, -18.2, zr + 0.25), 0.6, 0.45, 20)
+        B.cyl("L3", "fire", "fire", (6 + k * 6, -18.2, zr + 0.5), 0.35, 0.06, 16)
 
 
+# ----------------------------------------------------------------------------- tower
 def unit_layout_typical():
-    """Rectangles (x0,y0,x1,y1) for the 6 typical-floor units, core and corridor ring."""
     w, d = SPEC["tower"]["typical_plate"]
     cw, cd = SPEC["tower"]["core"]["size"]
     c = SPEC["tower"]["corridor_width"]
-    hx, hy = w / 2, d / 2
-    ix, iy = cw / 2 + c, cd / 2 + c
-    return {
-        "A_SW": (-hx, -hy, -ix, 0), "A_NW": (-hx, 0, -ix, hy),
-        "A_SE": (ix, -hy, hx, 0), "A_NE": (ix, 0, hx, hy),
-        "B_S": (-ix, -hy, ix, -iy), "B_N": (-ix, iy, ix, hy),
-        "CORE": (-cw / 2, -cd / 2, cw / 2, cd / 2),
-    }
+    hx, hy, ix, iy = w / 2, d / 2, cw / 2 + c, cd / 2 + c
+    return {"A_SW": (-hx, -hy, -ix, 0), "A_NW": (-hx, 0, -ix, hy), "A_SE": (ix, -hy, hx, 0), "A_NE": (ix, 0, hx, hy),
+            "B_S": (-ix, -hy, ix, -iy), "B_N": (-ix, iy, ix, hy), "CORE": (-cw / 2, -cd / 2, cw / 2, cd / 2)}
 
 
-def build_tower(B, rows, interiors):
+def build_tower(B, rows, interiors, dusk):
     T = SPEC["tower"]
-    bd = T["balcony_depth"]
-    for r in rows[2:]:                                      # L3 .. L20
+    cb, ctr = T["corner_balcony"], T["center_balcony"]
+    rnd = random.Random(7)
+    for r in rows[2:]:
         lvl, z0, h = r["level"], r["z"], r["height"]
         w, d = r["plate"]
+        ox, oy = r["offset"]
         hx, hy = w / 2, d / 2
-        slab(B, lvl, z0, w, d)
         typ = r["type"]
+        B.offset = (ox, oy)
+        slab(B, lvl, z0, w, d)
         if typ == "amenity_pool_deck":
-            facade(B, lvl, z0, h, w, d, fins=False, inset=0.6)        # tall lounge glazing, recessed
-            B.box_minmax(lvl, "floor", "white_oak_floor", -hx + 0.6, -hy + 0.6, z0 + 0.15, hx - 0.6, hy - 0.6, z0 + 0.17)
+            facade(B, lvl, z0, h, w, d, fins=True, minor=False, inset=0.5)
+            B.bb(lvl, "floor", "white_oak_floor", -hx + 0.5, -hy + 0.5, z0 + 0.15, hx - 0.5, hy - 0.5, z0 + 0.17)
         elif typ == "typical":
             facade(B, lvl, z0, h, w, d)
-            # Type A wrap balconies at 4 corners, Type B straight balconies mid S/N
+            dd, Lf, Sf = cb["depth"], cb["long_face"], cb["short_face"]
             for sx in (-1, 1):
                 for sy in (-1, 1):
-                    xs = sorted((sx * hx, sx * (hx - 6.0)))
-                    ys = (sy * hy, sy * (hy + bd))
-                    balcony_rect(B, lvl, z0, xs[0], min(ys), xs[1], max(ys), ("S" if sy < 0 else "N",) + (("W",) if sx < 0 else ("E",)))
-                    xw = (sx * hx, sx * (hx + bd))
-                    yw = sorted((sy * (hy + bd), sy * (hy - 7.0)))
-                    balcony_rect(B, lvl, z0, min(xw), yw[0], max(xw), yw[1], ("W" if sx < 0 else "E",) + (("S",) if sy < 0 else ("N",)))
+                    ns, ew = ("S" if sy < 0 else "N"), ("W" if sx < 0 else "E")
+                    xa, xb = sorted((sx * (hx + dd), sx * (hx + dd - Lf)))
+                    ya, yb = sorted((sy * hy, sy * (hy + dd)))
+                    balcony(B, lvl, z0, xa, ya, xb, yb, ns + ew + ("E" if sx < 0 else "W"))
+                    xa, xb = sorted((sx * hx, sx * (hx + dd)))
+                    ya, yb = sorted((sy * hy, sy * (hy - Sf)))
+                    balcony(B, lvl, z0, xa, ya, xb, yb, ew + ("N" if sy < 0 else "S"))
             for sy in (-1, 1):
-                ys = (sy * hy, sy * (hy + 1.8))
-                balcony_rect(B, lvl, z0, -6, min(ys), 6, max(ys), ("S" if sy < 0 else "N", "W", "E"))
+                ya, yb = sorted((sy * hy, sy * (hy + ctr["depth"])))
+                balcony(B, lvl, z0, -ctr["length"] / 2, ya, ctr["length"] / 2, yb, ("S" if sy < 0 else "N") + "WE")
             if interiors:
-                lay = unit_layout_typical()
-                for k, rect in lay.items():
+                for k, rect in unit_layout_typical().items():
                     if k == "CORE":
-                        B.box_minmax(lvl, "core", "core_concrete", *rect[:2], z0 + 0.15, *rect[2:], z0 + h - 0.15)
+                        B.bb(lvl, "core", "core_concrete", rect[0], rect[1], z0 + 0.15, rect[2], rect[3], z0 + h - 0.15)
                     else:
                         walls_rect(B, lvl, z0 + 0.15, h, *rect, plate=(hx, hy))
-                B.box_minmax(lvl, "floor", "white_oak_floor", -hx + 0.2, -hy + 0.2, z0 + 0.15, hx - 0.2, hy - 0.2, z0 + 0.17)
+                B.bb(lvl, "floor", "white_oak_floor", -hx + 0.2, -hy + 0.2, z0 + 0.15, hx - 0.2, hy - 0.2, z0 + 0.17)
+                B.bb(lvl, "ceiling", "ceiling_white", -hx + 0.2, -hy + 0.2, z0 + h - 0.47, hx - 0.2, hy - 0.2, z0 + h - 0.45)
+            if dusk:                                            # "lived-in" glow cards behind the glass
+                for k, rect in unit_layout_typical().items():
+                    if k != "CORE" and rnd.random() < 0.7:
+                        x0, y0, x1, y1 = rect
+                        B.bb(lvl, "window_life", "window_life", x0 + 0.6, y0 + 0.6, z0 + h - 0.5, x1 - 0.6, y1 - 0.6, z0 + h - 0.48)
         elif typ == "penthouse":
             facade(B, lvl, z0, h, w, d)
-            if lvl == "L17":                                  # terraces on the L16 setback roof
+            if lvl == "L17":                                    # setback terraces on the L16 roof
+                B.offset = (0, 0)
                 tw, td = T["typical_plate"]
-                B.box_minmax(lvl, "terrace", "deck_pavers", -tw / 2, -td / 2, z0 - 0.1, tw / 2, td / 2, z0 + 0.06)
-                for (ax, ay, bx, by) in ((-tw / 2, -td / 2, tw / 2, -td / 2), (-tw / 2, td / 2, tw / 2, td / 2),
-                                         (-tw / 2, -td / 2, -tw / 2, td / 2), (tw / 2, -td / 2, tw / 2, td / 2)):
-                    rail_run(B, lvl, z0 + 0.06, ax, ay, bx, by)
-                for sx in (-1, 1):                            # plunge pools on the E and W terrace strips
-                    xa, xb = sorted((sx * 18.4, sx * 20.7))
-                    B.box_minmax(lvl, "pool_tile", "pool_tile", xa - 0.15, -11.15, z0 - 0.05, xb + 0.15, -3.85, z0 + 0.1)
-                    B.box_minmax(lvl, "pool_water", "pool_water", xa, -11.0, z0 + 0.0, xb, -4.0, z0 + 0.09)
-            else:
-                for sy in (-1, 1):
-                    ys = (sy * hy, sy * (hy + bd))
-                    balcony_rect(B, lvl, z0, -hx + 1.0, min(ys), hx - 1.0, max(ys), ("S" if sy < 0 else "N", "W", "E"))
+                B.bb(lvl, "terrace", "deck_pavers", -tw / 2, -td / 2, z0 - 0.1, tw / 2, td / 2, z0 + 0.06)
+                rails_rect(B, lvl, z0 + 0.06, -tw / 2, -td / 2, tw / 2, td / 2)
+                pg = SPEC["setback_terrace"]["pergola"]
+                (gx0, gx1), (gy0, gy1) = pg["x"], pg["y"]
+                for x in (gx0, gx1):
+                    for y in (gy0, gy1):
+                        B.bb(lvl, "pergola", "dark_bronze_metal", x - 0.08, y - 0.08, z0, x + 0.08, y + 0.08, z0 + 2.8)
+                for k in range(int((gx1 - gx0) / 0.4) + 1):
+                    x = gx0 + k * 0.4
+                    B.bb(lvl, "pergola_slats", "teak", x - 0.03, gy0, z0 + 2.8, x + 0.03, gy1, z0 + 2.95)
+                for sx in (-1, 1):                              # plunge pools on the E / W terraces
+                    xa, xb = sorted((sx * 18.4, sx * 20.6))
+                    B.bb(lvl, "pool_tile", "pool_tile", xa - 0.15, -8.15, z0 - 0.05, xb + 0.15, -0.85, z0 + 0.12)
+                    B.bb(lvl, "pool_water", "pool_water", xa, -8.0, z0, xb, -1.0, z0 + 0.1)
+                for x in (-16, -8, 0, 8, 16):                   # terrace planters with olives
+                    B.bb(lvl, "planters", "travertine_podium", x - 0.8, -12.6, z0, x + 0.8, -11.4, z0 + 0.7)
+                    B.olive(lvl, x, -12.0, z0 + 0.7, 2.4, x + 500, 0.7)
+                B.offset = (ox, oy)
+            else:                                               # end balconies (EXT-10)
+                for sx in (-1, 1):
+                    xa, xb = sorted((sx * hx, sx * (hx + 2.0)))
+                    balcony(B, lvl, z0, xa, -7, xb, 7, ("W" if sx < 0 else "E") + "SN")
             if interiors:
                 cw, cd = T["core"]["size"]
-                B.box_minmax(lvl, "core", "core_concrete", -cw / 2, -cd / 2, z0 + 0.15, cw / 2, cd / 2, z0 + h - 0.15)
-                B.box_minmax(lvl, "walls", "warm_plaster_walls", -0.1, -hy, z0 + 0.15, 0.1, -cd / 2, z0 + h - 0.3)   # party wall
-                B.box_minmax(lvl, "walls", "warm_plaster_walls", -0.1, cd / 2, z0 + 0.15, 0.1, hy, z0 + h - 0.3)
-                B.box_minmax(lvl, "floor", "white_oak_floor", -hx + 0.2, -hy + 0.2, z0 + 0.15, hx - 0.2, hy - 0.2, z0 + 0.17)
+                B.bb(lvl, "core", "core_concrete", -cw / 2, -cd / 2 - oy, z0 + 0.15, cw / 2, cd / 2 - oy, z0 + h - 0.15)
+                B.bb(lvl, "walls", "warm_plaster_walls", -0.1, -hy, z0 + 0.15, 0.1, -cd / 2 - oy, z0 + h - 0.3)
+                B.bb(lvl, "walls", "warm_plaster_walls", -0.1, cd / 2 - oy, z0 + 0.15, 0.1, hy, z0 + h - 0.3)
+                B.bb(lvl, "floor", "white_oak_floor", -hx + 0.2, -hy + 0.2, z0 + 0.15, hx - 0.2, hy - 0.2, z0 + 0.17)
+                B.bb(lvl, "ceiling", "ceiling_white", -hx + 0.2, -hy + 0.2, z0 + h - 0.47, hx - 0.2, hy - 0.2, z0 + h - 0.45)
         elif typ == "sky_lounge":
-            facade(B, lvl, z0, h, w, d, fins=False, inset=0.3)
-            pw, pd = rows[r_index(rows, "L19")]["plate"]
-            B.box_minmax(lvl, "terrace", "deck_pavers", -pw / 2, -pd / 2, z0 - 0.1, pw / 2, pd / 2, z0 + 0.06)
-            for (ax, ay, bx, by) in ((-pw / 2, -pd / 2, pw / 2, -pd / 2), (-pw / 2, pd / 2, pw / 2, pd / 2),
-                                     (-pw / 2, -pd / 2, -pw / 2, pd / 2), (pw / 2, -pd / 2, pw / 2, pd / 2)):
-                rail_run(B, lvl, z0 + 0.06, ax, ay, bx, by)
+            facade(B, lvl, z0, h, w, d, fins=True, minor=False, inset=0.3)
+            p19 = row(rows, "L19")
+            pw, pd = p19["plate"]
+            B.offset = tuple(p19["offset"])
+            B.bb(lvl, "terrace", "deck_pavers", -pw / 2, -pd / 2, z0 - 0.1, pw / 2, pd / 2, z0 + 0.06)
+            rails_rect(B, lvl, z0 + 0.06, -pw / 2, -pd / 2, pw / 2, pd / 2)
+            B.offset = (ox, oy)
             if interiors:
-                B.box_minmax(lvl, "floor", "walnut_millwork", -hx + 0.4, -hy + 0.4, z0 + 0.15, hx - 0.4, hy - 0.4, z0 + 0.17)
-                B.box_minmax(lvl, "bar", "dark_bronze_metal", -6, 5, z0 + 0.17, 6, 6.2, z0 + 1.25)
-    # roof + lantern crown above L20
+                B.bb(lvl, "floor", "walnut_millwork", -hx + 0.4, -hy + 0.4, z0 + 0.15, hx - 0.4, hy - 0.4, z0 + 0.17)
+                B.bb(lvl, "ceiling", "walnut_millwork", -hx + 0.4, -hy + 0.4, z0 + h - 0.47, hx - 0.4, hy - 0.4, z0 + h - 0.45)
+    # roof + open fin-pergola crown above L20 (EXT-10, EXT-01, EXT-08)
     top = rows[-1]
     zr = top["z"] + top["height"]
     w, d = top["plate"]
+    B.offset = tuple(top["offset"])
     ch = SPEC["crown"]["height"]
     slab(B, "CROWN", zr, w, d, part="roof")
-    facade(B, "CROWN", zr, ch, w, d, fins=True, glass_only=False, inset=0.2)
-    B.box_minmax("CROWN", "crown_cap", "champagne_aluminium", -w / 2 - 0.5, -d / 2 - 0.5, zr + ch - 0.15, w / 2 + 0.5, d / 2 + 0.5, zr + ch)
+    B.bb("CROWN", "roof_deck", "deck_pavers", -w / 2 + 0.6, -d / 2 + 0.6, zr + 0.15, w / 2 - 0.6, d / 2 - 0.6, zr + 0.2)
+    mod = T["curtain_wall_module"]
+    for s in "SNEW":
+        horiz = s in "SN"
+        length = w if horiz else d
+        n = int(round(length / mod))
+        out = -1 if s in "SW" else 1
+        for i in range(n + 1):
+            t = -length / 2 + i * length / n
+            if horiz:
+                B.box("CROWN", "crown_fins", "champagne_aluminium", (t, out * (d / 2 + 0.2), zr + ch / 2), (0.1, 0.45, ch))
+            else:
+                B.box("CROWN", "crown_fins", "champagne_aluminium", (out * (w / 2 + 0.2), t, zr + ch / 2), (0.45, 0.1, ch))
+    for (a, b2, c, e) in ((-w / 2, -d / 2, w / 2, -d / 2 + 0.45), (-w / 2, d / 2 - 0.45, w / 2, d / 2),
+                          (-w / 2, -d / 2, -w / 2 + 0.45, d / 2), (w / 2 - 0.45, -d / 2, w / 2, d / 2)):
+        B.bb("CROWN", "crown_beam", "champagne_aluminium", a - 0.2, b2 - 0.2, zr + ch - 0.35, c + 0.2, e + 0.2, zr + ch)
+    rails_rect(B, "CROWN", zr + 0.2, -w / 2 + 0.7, -d / 2 + 0.7, w / 2 - 0.7, d / 2 - 0.7)
+    for x in (-11, -4, 4, 11):
+        B.bb("CROWN", "planters", "travertine_podium", x - 1, d / 2 - 2.2, zr + 0.2, x + 1, d / 2 - 1.2, zr + 0.8)
+        B.olive("CROWN", x, d / 2 - 1.7, zr + 0.8, 2.2, x + 900, 0.6)
+    B.offset = (0, 0)
 
 
-def r_index(rows, level):
-    return next(i for i, r in enumerate(rows) if r["level"] == level)
-
-
+# ----------------------------------------------------------------------------- context
 def seg_dist(p, a, b):
     ax, ay = a; bx, by = b; px, py = p
     dx, dy = bx - ax, by - ay
@@ -490,26 +523,28 @@ def seg_dist(p, a, b):
 
 
 def build_context(B):
-    """Generic stand-in massing for the Wilshire corridor. Replace with Blosm/OSM import (docs/03)."""
+    """Wilshire-corridor neighbours: mid/high-rise slabs near the boulevard, low-rise behind (EXT-01/02/03)."""
     rnd = random.Random(90024)
     yc = SPEC["site"]["road_centerline_y"]
-    for i in range(70):
-        ang = rnd.uniform(0, 2 * math.pi)
-        dist = rnd.uniform(110, 420)
-        x, y = math.cos(ang) * dist, math.sin(ang) * dist
-        if abs(y - yc) < 30:
+    for i in range(110):
+        x = rnd.uniform(-650, 650)
+        y = yc + rnd.choice((-1, 1)) * rnd.uniform(28, 90) if rnd.random() < 0.6 else rnd.uniform(-650, 650)
+        if math.hypot(x - 8, y + 5) < 95 or abs(y - yc) < 25:
             continue
-        if any(seg_dist((x, y), c["location"][:2], (0, 0)) < 45 for c in SPEC["cameras"].values()):
-            continue                                        # keep camera sight-lines to the tower clear
-        near_wilshire = abs(y - yc) < 90
-        h = rnd.uniform(25, 95) if near_wilshire else rnd.uniform(6, 18)
-        sx, sy = rnd.uniform(18, 40), rnd.uniform(16, 34)
-        B.box("CONTEXT", "massing", "context_clay", (x, y, h / 2), (sx, sy, h))
+        if any(seg_dist((x, y), c["location"][:2], c["look_at"][:2]) < 50 for c in SPEC["cameras"].values()):
+            continue
+        tower = abs(y - yc) < 95 and rnd.random() < 0.55
+        h = rnd.uniform(30, 95) if tower else rnd.uniform(8, 22)
+        sx, sy = (rnd.uniform(22, 38), rnd.uniform(16, 26)) if tower else (rnd.uniform(18, 45), rnd.uniform(14, 34))
+        mat = rnd.choice(("context_clay", "context_clay", "context_glass")) if tower else "context_clay"
+        B.box("CONTEXT", "massing", mat, (x, y, h / 2), (sx, sy, h))
+        if tower:                                               # floor bands so towers read at a distance
+            for k in range(int(h / 3.4)):
+                B.box("CONTEXT", "bands", "context_roof", (x, y, k * 3.4 + 3.2), (sx + 0.1, sy + 0.1, 0.25))
 
 
 # ----------------------------------------------------------------------------- sun + sky
 def solar_position(lat, lon, when_utc):
-    """NOAA approximate solar azimuth (deg clockwise from N) and elevation (deg)."""
     jd = (when_utc - datetime(2000, 1, 1, 12, tzinfo=timezone.utc)).total_seconds() / 86400.0 + 2451545.0
     n = jd - 2451545.0
     L = (280.460 + 0.9856474 * n) % 360
@@ -519,33 +554,29 @@ def solar_position(lat, lon, when_utc):
     ra = math.atan2(math.cos(eps) * math.sin(lam), math.cos(lam))
     dec = math.asin(math.sin(eps) * math.sin(lam))
     gmst = (18.697374558 + 24.06570982441908 * n) % 24
-    lst = math.radians(((gmst + lon / 15.0) % 24) * 15)
-    ha = lst - ra
+    ha = math.radians(((gmst + lon / 15.0) % 24) * 15) - ra
     la = math.radians(lat)
     el = math.asin(math.sin(la) * math.sin(dec) + math.cos(la) * math.cos(dec) * math.cos(ha))
     az = math.atan2(-math.sin(ha), math.tan(dec) * math.cos(la) - math.sin(la) * math.cos(ha))
-    return (math.degrees(az) % 360), math.degrees(el)
+    return math.degrees(az) % 360, math.degrees(el)
 
 
-def build_lighting(sc):
+def build_lighting(sc, dusk=False):
     P = SPEC["project"]
-    # 24 Oct 2026 17:45 PDT (UTC-7, daylight time) - golden hour
-    when = datetime(2026, 10, 25, 0, 45, tzinfo=timezone.utc)
+    when = datetime(2026, 10, 25, 0, 40, tzinfo=timezone.utc)   # 24 Oct 2026 17:40 PDT - golden hour
     az, el = solar_position(P["latitude"], P["longitude"], when)
-    el = max(el, 4.0)
+    el = max(el, 3.0) if not dusk else -4.0
     col = get_collection("Lights")
-    sun_data = bpy.data.lights.new("Sun_GoldenHour", "SUN")
-    sun_data.energy = 4.0
-    sun_data.angle = math.radians(0.53)
-    sun_data.color = (1.0, 0.82, 0.62)
-    sun = bpy.data.objects.new("Sun_GoldenHour", sun_data)
+    sd = bpy.data.lights.new("Sun_GoldenHour", "SUN")
+    sd.energy = 0.0 if dusk else 4.5
+    sd.angle = math.radians(0.53)
+    sd.color = (1.0, 0.80, 0.60)
+    sun = bpy.data.objects.new("Sun_GoldenHour", sd)
     to_sun = Vector((math.sin(math.radians(az)) * math.cos(math.radians(el)),
-                     math.cos(math.radians(az)) * math.cos(math.radians(el)),
-                     math.sin(math.radians(el))))
+                     math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el))))
     sun.rotation_euler = (-to_sun).to_track_quat("-Z", "Y").to_euler()
     sun["azimuth_deg"], sun["elevation_deg"] = round(az, 2), round(el, 2)
     col.objects.link(sun)
-
     world = bpy.data.worlds.new("World_LA_Sky")
     sc.world = world
     world.use_nodes = True
@@ -554,145 +585,114 @@ def build_lighting(sc):
     sky = nt.nodes.new("ShaderNodeTexSky")
     for t in ("MULTIPLE_SCATTERING", "NISHITA", "HOSEK_WILKIE"):
         try:
-            sky.sky_type = t
-            break
+            sky.sky_type = t; break
         except TypeError:
             continue
-    try:
-        sky.sun_elevation = math.radians(el)
-        sky.sun_rotation = (-math.radians(az)) % (2 * math.pi)   # Blender sky: 0 = +Y(north), CCW
-        sky.sun_disc = False                                       # the Sun lamp provides the disc/shadows
-        sky.altitude = 120.0
-        sky.air_density = 1.0
-        sky.aerosol_density = 2.2                                  # LA haze
-    except AttributeError:
-        pass
+    for k, v in (("sun_elevation", math.radians(el)), ("sun_rotation", (-math.radians(az)) % (2 * math.pi)),
+                 ("sun_disc", False), ("altitude", 120.0), ("air_density", 1.0), ("aerosol_density", 2.4)):
+        try:
+            setattr(sky, k, v)
+        except (AttributeError, TypeError):
+            pass
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = 0.35
+    bg.inputs["Strength"].default_value = 0.08 if dusk else 0.35
+    world["sun_azimuth"], world["sun_elevation"] = az, el
     print(f"[sun] azimuth {az:.1f} deg, elevation {el:.1f} deg")
 
 
 # ----------------------------------------------------------------------------- cameras
 def look_at_obj(ob, target):
-    d = Vector(target) - ob.location
-    ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    ob.rotation_euler = (Vector(target) - ob.location).to_track_quat("-Z", "Y").to_euler()
 
 
-def build_cameras(sc, rows):
+def add_path_camera(col, name, pts, frames, lens, cyclic=False, track=None):
+    curve = bpy.data.curves.new("PATH_" + name, "CURVE")
+    curve.dimensions = "3D"
+    spl = curve.splines.new("NURBS")
+    spl.points.add(len(pts) - 1)
+    for i, p in enumerate(pts):
+        spl.points[i].co = (*p, 1)
+    spl.use_cyclic_u = cyclic
+    spl.use_endpoint_u = not cyclic
+    spl.order_u = 4 if len(pts) > 3 else 3
+    curve.path_duration = frames
+    curve.use_path = True
+    path = bpy.data.objects.new("PATH_" + name, curve)
+    col.objects.link(path)
+    cd = bpy.data.cameras.new("CAM_" + name)
+    cd.lens, cd.clip_end = lens, 8000
+    cam = bpy.data.objects.new("CAM_" + name, cd)
+    col.objects.link(cam)
+    fp = cam.constraints.new("FOLLOW_PATH")
+    fp.target, fp.forward_axis = path, "FORWARD_Y"
+    fp.use_curve_follow = track is None
+    if track is None:
+        cam.rotation_euler = (math.radians(90), 0, 0)
+    else:
+        tt = cam.constraints.new("TRACK_TO")
+        tt.target, tt.track_axis, tt.up_axis = track, "TRACK_NEGATIVE_Z", "UP_Y"
+    curve.eval_time = 0
+    curve.keyframe_insert("eval_time", frame=1)
+    curve.eval_time = frames
+    curve.keyframe_insert("eval_time", frame=frames)
+    return cam
+
+
+def build_cameras(sc):
     col = get_collection("Cameras")
     first = None
     for name, c in SPEC["cameras"].items():
         cam = bpy.data.cameras.new("CAM_" + name)
-        cam.lens = c["lens_mm"]
-        cam.sensor_width = 36
-        cam.clip_end = 5000
+        cam.lens, cam.sensor_width, cam.clip_end = c["lens_mm"], 36, 8000
         ob = bpy.data.objects.new("CAM_" + name, cam)
         ob.location = c["location"]
         look_at_obj(ob, c["look_at"])
-        if name == "hero_exterior":                          # two-point perspective: vertical lines stay vertical
+        if c["location"][2] < 3 and name != "entry":           # street views: keep verticals vertical
+            pitch = math.atan2(c["look_at"][2] - c["location"][2],
+                               math.hypot(c["look_at"][0] - c["location"][0], c["look_at"][1] - c["location"][1]))
             ob.rotation_euler.x = math.radians(90)
-            cam.shift_y = 0.28
+            cam.shift_y = c.get("shift_y", min(0.45, math.tan(pitch) * cam.lens / cam.sensor_width))
         col.objects.link(ob)
         first = first or ob
     sc.camera = first
-
-    # orbit flythrough: 20 s @ 30 fps around the tower, tracking a target at mid-height
     target = bpy.data.objects.new("TARGET_tower_mid", None)
-    target.location = (0, 0, 38)
+    target.location = (2, -4, 36)
     col.objects.link(target)
-    curve = bpy.data.curves.new("PATH_orbit", "CURVE")
-    curve.dimensions = "3D"
-    spl = curve.splines.new("NURBS")
-    pts, R = 48, 150
-    spl.points.add(pts - 1)
-    for i in range(pts):
-        a = 2 * math.pi * i / pts - math.pi * 0.75
-        spl.points[i].co = (math.cos(a) * R, math.sin(a) * R, 70 + 25 * math.sin(a * 2), 1)
-    spl.use_cyclic_u = True
-    spl.order_u = 4
-    curve.path_duration = 600
-    path = bpy.data.objects.new("PATH_orbit", curve)
-    col.objects.link(path)
-    camd = bpy.data.cameras.new("CAM_orbit")
-    camd.lens = 35
-    camd.clip_end = 5000
-    cam = bpy.data.objects.new("CAM_orbit", camd)
-    col.objects.link(cam)
-    fp = cam.constraints.new("FOLLOW_PATH")
-    fp.target = path
-    fp.use_curve_follow = False
-    fp.forward_axis = "FORWARD_Y"
-    curve.use_path = True
-    curve.eval_time = 0
-    curve.keyframe_insert("eval_time", frame=1)
-    curve.eval_time = 600
-    curve.keyframe_insert("eval_time", frame=600)
-    tt = cam.constraints.new("TRACK_TO")
-    tt.target = target
-    tt.track_axis = "TRACK_NEGATIVE_Z"
-    tt.up_axis = "UP_Y"
-
-    # entry walk-in: sidewalk -> under canopy -> into lobby (eye height 1.65 m)
+    pts = []
+    for i in range(48):
+        a = 2 * math.pi * i / 48 - math.pi * 0.75
+        pts.append((math.cos(a) * 160, math.sin(a) * 160, 75 + 25 * math.sin(a * 2)))
+    add_path_camera(col, "orbit", pts, 600, 35, cyclic=True, track=target)
     yc = SPEC["site"]["road_centerline_y"]
-    y_side = yc + SPEC["site"]["wilshire_road_width"] / 2 + 2.5
-    lob = SPEC["podium"]["offset"][1]
-    wp = [(-30, y_side, 1.65), (-12, y_side, 1.65), (-2, y_side + 6, 1.65), (0, -26, 1.65),
-          (0, -20.5, 1.65), (0, -12, 1.65), (4, -4, 1.65), (10, 2, 1.65)]
-    wcurve = bpy.data.curves.new("PATH_entry_walk", "CURVE")
-    wcurve.dimensions = "3D"
-    ws = wcurve.splines.new("NURBS")
-    ws.points.add(len(wp) - 1)
-    for i, p in enumerate(wp):
-        ws.points[i].co = (*p, 1)
-    ws.use_endpoint_u = True
-    ws.order_u = 3
-    wcurve.path_duration = 720
-    wpath = bpy.data.objects.new("PATH_entry_walk", wcurve)
-    col.objects.link(wpath)
-    wcd = bpy.data.cameras.new("CAM_entry_walk")
-    wcd.lens = 18
-    wcam = bpy.data.objects.new("CAM_entry_walk", wcd)
-    col.objects.link(wcam)
-    wfp = wcam.constraints.new("FOLLOW_PATH")
-    wfp.target = wpath
-    wfp.use_curve_follow = True
-    wfp.forward_axis = "FORWARD_Y"
-    wcam.rotation_euler = (math.radians(90), 0, 0)
-    wcurve.use_path = True
-    wcurve.eval_time = 0
-    wcurve.keyframe_insert("eval_time", frame=1)
-    wcurve.eval_time = 720
-    wcurve.keyframe_insert("eval_time", frame=720)
-    sc.frame_start, sc.frame_end = 1, 720
-    sc.render.fps = 30
+    ys = yc + SPEC["site"]["wilshire_road_width"] / 2 + 2.5
+    pc = SPEC["podium"]["porte_cochere"]["position"]
+    wp = [(-45, ys, 1.65), (-28, ys, 1.65), (pc[0] - 2, ys + 5, 1.65), (pc[0], pc[1] - 4, 1.65),
+          (pc[0], pc[1] + 4.5, 1.65), (pc[0] + 1, -10, 1.65), (pc[0] + 5, -4, 1.65), (pc[0] + 10, 0, 1.65)]
+    add_path_camera(col, "entry_walk", wp, 720, 18)
+    sc.frame_start, sc.frame_end, sc.render.fps = 1, 720, 30
 
 
-# ----------------------------------------------------------------------------- render settings
 def render_settings(sc):
     try:
         sc.render.engine = "CYCLES"
         cy = sc.cycles
-        cy.samples = 512
-        cy.preview_samples = 64
+        cy.samples, cy.preview_samples = 512, 64
         cy.use_denoising = True
-        cy.max_bounces = 8
-        cy.transparent_max_bounces = 16
-        cy.caustics_reflective = False
-        cy.caustics_refractive = False
+        cy.max_bounces, cy.transparent_max_bounces = 10, 16
+        cy.caustics_reflective = cy.caustics_refractive = False
+        cy.sample_clamp_indirect = 10.0
         try:
             cy.device = "GPU"
         except Exception:
             pass
     except TypeError:
-        print("[render] Cycles not available in this build - leaving default engine")
-    sc.render.resolution_x, sc.render.resolution_y = 3840, 2160
-    sc.render.resolution_percentage = 50
+        print("[render] Cycles not available in this build")
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 3840, 2160, 50
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_depth = "16"
     for vt in ("AgX", "Filmic"):
         try:
-            sc.view_settings.view_transform = vt
-            break
+            sc.view_settings.view_transform = vt; break
         except TypeError:
             continue
     try:
@@ -702,52 +702,56 @@ def render_settings(sc):
 
 
 # ----------------------------------------------------------------------------- main
-def main():
-    sc = reset_scene()
-    build_materials()
-    rows, roof_z = floor_table()
+LEVEL_COLS = {}
 
+
+def level_collection(level):
+    if level in LEVEL_COLS:
+        return LEVEL_COLS[level]
     root = get_collection("MERIDIAN_WILSHIRE")
-    groups = {"SITE": get_collection("Site", root), "CONTEXT": get_collection("Context", root),
-              "PODIUM": get_collection("Podium", root), "TOWER": get_collection("Tower", root)}
-    level_cols = {}
+    if level in ("SITE", "CONTEXT"):
+        c = get_collection(level.title(), root)
+    else:
+        parent = get_collection("Podium", root) if level in ("L1", "L2") else get_collection("Tower", root)
+        c = get_collection(f"LEVEL_{level}", parent)
+    LEVEL_COLS[level] = c
+    return c
 
-    def col_for(level):
-        if level in level_cols:
-            return level_cols[level]
-        if level in ("SITE", "CONTEXT"):
-            c = groups[level]
-        else:
-            parent = groups["PODIUM"] if level in ("L1", "L2") else groups["TOWER"]
-            c = get_collection(f"LEVEL_{level}", parent)
-        level_cols[level] = c
-        return c
 
+def build(args=None, reset=True):
+    global ARGS, SPEC
+    if args is not None:
+        ARGS = args
+        SPEC = json.load(open(ARGS["spec"], encoding="utf-8"))
+    if reset:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    LEVEL_COLS.clear()
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    MATS.clear()
+    MATS.update(materials_lib.build_library(SPEC))
+    rows, roof_z = floor_table()
     B = Builder()
     build_site(B, ARGS["proxies"])
     build_podium(B, rows)
-    build_tower(B, rows, ARGS["interiors"])
+    build_tower(B, rows, ARGS["interiors"], ARGS["dusk"])
     if ARGS["context"]:
         build_context(B)
-    objs = B.finalize(col_for)
-
-    for r in rows:                                         # metadata on the level collections
-        c = level_cols.get(r["level"])
+    objs = B.finalize(level_collection)
+    for r in rows:
+        c = LEVEL_COLS.get(r["level"])
         if c is not None:
-            c["elevation_m"] = r["z"]
-            c["height_m"] = r["height"]
-            c["program"] = r["program"]
-
-    build_lighting(sc)
-    build_cameras(sc, rows)
+            c["elevation_m"], c["height_m"], c["program"] = r["z"], r["height"], r["program"]
+    build_lighting(sc, ARGS["dusk"])
+    build_cameras(sc)
     render_settings(sc)
-
-    os.makedirs(os.path.dirname(os.path.abspath(ARGS["out"])), exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(ARGS["out"]))
-    tris = sum(len(o.data.polygons) for o in objs)
-    print(f"[done] {len(objs)} objects, {tris} faces, roof at {roof_z:.1f} m, "
-          f"crown top at {roof_z + SPEC['crown']['height']:.1f} m -> {ARGS['out']}")
+    print(f"[tower] {len(objs)} objects, {sum(len(o.data.polygons) for o in objs)} faces, roof {roof_z:.1f} m, "
+          f"crown top {roof_z + SPEC['crown']['height']:.1f} m")
+    return objs
 
 
 if __name__ == "__main__":
-    main()
+    build()
+    os.makedirs(os.path.dirname(os.path.abspath(ARGS["out"])), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(ARGS["out"]))
+    print(f"[done] saved {ARGS['out']}")

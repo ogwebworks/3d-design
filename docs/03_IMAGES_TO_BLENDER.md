@@ -4,6 +4,11 @@ This document covers **what happens after you send me the images**: how each ima
 furniture, lighting and background in Blender, and what I need from you. The scripts in [`/blender`](../blender)
 already build the base model from the spec. The images then drive the **detailing pass**.
 
+> **Status (phase 2 done):** this workflow has been run on your 71 images. The results are in
+> **[06_IMAGE_ANALYSIS.md](06_IMAGE_ANALYSIS.md)** and in the scripts: `build_all.py` builds the fitted shell,
+> furnished interiors, reference-matched cameras and the background made from your own skylines. The sections
+> below remain the method for further refinement (fSpy fine-matching, scanned assets, hero polish).
+
 ---
 
 ## 1. The honest picture

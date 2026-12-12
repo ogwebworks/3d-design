@@ -1,14 +1,18 @@
 """
 render_views.py - batch renderer for stills, 360-degree panoramas and flythrough animations.
 
-Run against the .blend produced by build_tower.py (or your detailed version of it):
+Run against the .blend produced by build_all.py (blender/out/meridian_detailed.blend):
 
   Stills of every CAM_* listed in the spec:
-    blender -b blender/out/meridian_massing.blend -P blender/render_views.py -- stills
+    blender -b blender/out/meridian_detailed.blend -P blender/render_views.py -- stills
+  Stills from every REF_* camera (the interior shots matched to your reference images):
+    blender -b blender/out/meridian_detailed.blend -P blender/render_views.py -- refs
+  Side-by-side comparison sheets (render | reference) for every camera that carries a reference image:
+    add  --compare  to stills or refs (needs Pillow inside Blender's Python; skipped if missing)
   360 equirectangular panoramas for the web tour (one per spec "panorama_nodes" entry):
-    blender -b blender/out/meridian_massing.blend -P blender/render_views.py -- panos
-  Orbit / entry-walk animation frames (encode with ffmpeg, see docs/04):
-    blender -b blender/out/meridian_massing.blend -P blender/render_views.py -- anim CAM_orbit
+    blender -b blender/out/meridian_detailed.blend -P blender/render_views.py -- panos
+  Orbit / entry-walk animation frames (encode with ffmpeg, see docs/05):
+    blender -b blender/out/meridian_detailed.blend -P blender/render_views.py -- anim CAM_orbit
 Extra flags:
     --samples N      Cycles samples (default 256 stills, 512 panos, 128 anim)
     --pct N          resolution percentage (default 100)
@@ -83,22 +87,58 @@ def out_dir(*parts):
     return p
 
 
-def render_stills():
+def set_exposure(ev):
+    bpy.context.scene.view_settings.exposure = ev
+
+
+def compare_sheet(render_png, cam):
+    """render | reference side by side, for checking the match."""
+    rel = cam.get("reference_image")
+    if not rel or "--compare" not in argv:
+        return
+    try:
+        from PIL import Image
+    except ImportError:
+        print("[compare] Pillow not available in Blender's Python - skipped")
+        return
+    ref = None
+    for sub in ("", "exterior", "typical_units", "amenities", "rooftop", "penthouse"):
+        for cand in (os.path.join(ROOT, "reference_images", sub, rel), os.path.join(ROOT, "reference_images", sub, rel + ".jpg")):
+            if os.path.isfile(cand):
+                ref = cand
+    if not ref:
+        return
+    a, b = Image.open(render_png).convert("RGB"), Image.open(ref).convert("RGB")
+    h = 900
+    a, b = a.resize((int(a.width * h / a.height), h)), b.resize((int(b.width * h / b.height), h))
+    sheet = Image.new("RGB", (a.width + b.width + 20, h), (20, 20, 20))
+    sheet.paste(a, (0, 0)); sheet.paste(b, (a.width + 20, 0))
+    sheet.save(render_png.replace(".png", "_COMPARE.jpg"), quality=88)
+
+
+def render_stills(prefix="CAM_"):
     setup_cycles(flag("--samples", 256, int))
     sc = bpy.context.scene
     sc.render.resolution_x, sc.render.resolution_y = 3840, 2160
     sc.render.image_settings.file_format = "PNG"
-    d = out_dir("renders", "stills")
-    for name in SPEC["cameras"]:
+    d = out_dir("renders", "stills" if prefix == "CAM_" else "refs")
+    base_ev = sc.view_settings.exposure
+    names = list(SPEC["cameras"]) if prefix == "CAM_" else \
+        sorted(o.name[len(prefix):] for o in bpy.data.objects if o.type == "CAMERA" and o.name.startswith(prefix))
+    for name in names:
         if ONLY and name not in ONLY:
             continue
-        cam = bpy.data.objects.get("CAM_" + name)
+        cam = bpy.data.objects.get(prefix + name)
         if cam is None:
             continue
         sc.camera = cam
-        sc.render.filepath = os.path.join(d, name + ".png")
-        print(f"[still] {name}")
+        set_exposure(base_ev + float(cam.get("exposure", 0.0)))
+        out = os.path.join(d, name + ".png")
+        sc.render.filepath = out
+        print(f"[still] {prefix}{name}")
         bpy.ops.render.render(write_still=True)
+        compare_sheet(out, cam)
+    set_exposure(base_ev)
 
 
 def render_panos():
@@ -123,6 +163,8 @@ def render_panos():
             continue
         z = level_z(node["level"]) + 0.17 + node.get("eye", 1.6)
         cam.location = (node["xy"][0], node["xy"][1], z)
+        outdoor = any(k in node["id"] for k in ("terrace", "pool"))
+        set_exposure(float(node.get("exposure", 0.0 if outdoor else 1.3)))
         sc.render.filepath = os.path.join(d, node["id"] + ".jpg")
         print(f"[pano] {node['id']} @ {tuple(round(v, 2) for v in cam.location)}")
         bpy.ops.render.render(write_still=True)
@@ -143,4 +185,5 @@ def render_anim():
     bpy.ops.render.render(animation=True)
 
 
-{"stills": render_stills, "panos": render_panos, "anim": render_anim}[MODE]()
+{"stills": render_stills, "refs": lambda: render_stills("REF_"), "panos": render_panos,
+ "anim": render_anim}[MODE]()
