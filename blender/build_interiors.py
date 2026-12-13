@@ -1102,7 +1102,8 @@ for _fn, _kind in SWAP_KINDS.items():
     globals()[_fn] = _tagged(globals()[_fn], _kind)
 
 
-FILL = 2.5      # interior fill-light multiplier (the AI-finished gallery images are bright and evenly lit)
+FILL = 6.0      # interior fill-light multiplier (the AI-finished gallery images are bright and evenly lit; 2.5 left
+                # UA-01 dim with a brown ceiling, checked in test renders December 2026)
 
 
 def area_light(col, name, loc, size, energy, color=WARM, shape="RECTANGLE"):
@@ -1692,6 +1693,7 @@ def build_interior_cameras():
             bgi.display_depth = "FRONT"
         ob["reference_image"] = shot
         ob["exposure"] = 2.0              # interiors are exposed brighter than the exteriors, as in the gallery images
+        ob["look"] = "AgX - Base Contrast"   # softer than the exteriors' Medium High: bright, airy rooms
         col.objects.link(ob)
 
 
@@ -1719,6 +1721,11 @@ def build(instance=True):
     if instance:
         instance_units(cols)
     build_interior_cameras()
+    # lamp shades glow by emission; their bulbs sit inside them, so a shade that casts shadows paints a dark blot on
+    # the ceiling above every pendant (UA-01 paper lanterns). Shades let light through instead.
+    for ob in icol.all_objects:
+        if ob.name.startswith("LIGHT_") and ob.type == "MESH":
+            ob.visible_shadow = False
     nobj = sum(len(c.all_objects) for c in [icol])
     print(f"[interiors] {nobj} interior objects")
 

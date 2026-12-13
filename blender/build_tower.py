@@ -159,6 +159,8 @@ def rails_rect(B, lvl, z, x0, y0, x1, y1, sides="SNEW"):
 
 def balcony(B, lvl, z, x0, y0, x1, y1, sides):
     B.bb(lvl, "balconies", "warm_white_slab", x0, y0, z - 0.25, x1, y1, z + 0.05)
+    # travertine pavers on top (UA-08 Gemini image): a plain white deck made the balcony unreadable from inside
+    B.bb(lvl, "balcony_deck", "travertine_podium", x0 + 0.03, y0 + 0.03, z + 0.05, x1 - 0.03, y1 - 0.03, z + 0.058)
     rails_rect(B, lvl, z + 0.05, x0, y0, x1, y1, sides)
 
 

@@ -138,7 +138,7 @@ def render_stills(prefix="CAM_"):
     sc.render.resolution_x, sc.render.resolution_y = 3840, 2160
     sc.render.image_settings.file_format = "PNG"
     d = out_dir("renders", "stills" if prefix == "CAM_" else "refs")
-    base_ev = sc.view_settings.exposure
+    base_ev, base_look = sc.view_settings.exposure, sc.view_settings.look
     names = list(SPEC["cameras"]) if prefix == "CAM_" else \
         sorted(o.name[len(prefix):] for o in bpy.data.objects if o.type == "CAMERA" and o.name.startswith(prefix))
     for name in names:
@@ -149,12 +149,17 @@ def render_stills(prefix="CAM_"):
             continue
         sc.camera = cam
         set_exposure(base_ev + float(cam.get("exposure", 0.0)))
+        try:
+            sc.view_settings.look = cam.get("look", base_look)
+        except TypeError:
+            pass
         out = os.path.join(d, name + ".png")
         sc.render.filepath = out
         print(f"[still] {prefix}{name}")
         bpy.ops.render.render(write_still=True)
         compare_sheet(out, cam)
     set_exposure(base_ev)
+    sc.view_settings.look = base_look
 
 
 def render_panos():

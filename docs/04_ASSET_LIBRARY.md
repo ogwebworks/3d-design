@@ -116,17 +116,20 @@ not suit the Meridian.
 **Automatic BlenderKit picker (recommended):** `blender/blenderkit_picker.py`
 1. `python blender/blenderkit_picker.py search` searches BlenderKit's **free** models for every kind. It drops
    wrong objects (by keywords and by a realistic size range per kind), ranks the rest by vote-weighted rating, and
-   writes `renders/blenderkit/picks.html` (numbered pictures) and `renders/blenderkit/picks.txt` (one number per
+   writes `renders/blenderkit/picks.html` (numbered pictures) and `renders/blenderkit/picks.txt` (one line per
    kind).
-2. The defaults in `picks.txt` are hand-checked against the Gemini images:
-   - Peru sofa (curved), Grammercy linen sofa
-   - wood-and-cane dining chair
-   - Turoy cognac swivel chair (sky lounge)
-   - Floss upholstered bed
+2. `picks.txt` says `auto` for every kind: the model hand-checked against the Gemini images (`CURATED` in the
+   script). That model is always fetched, even if the search would not find it:
+   - **Curved sofa** (cream crescent, gold legs; recoloured oatmeal bouclé) and the Grammercy linen sofa
+   - **"Ficus tree"**, a willow-leaf standard tree that reads as the potted olive. It gets a terracotta pot, is scaled to
+     the planned height, and its crown is held to 1.5 m wide
+   - wood-and-cane dining chair, frame recoloured walnut
+   - Turoy cognac swivel chair (sky lounge), Floss upholstered bed
    - stools, a floor lamp and a tall palm
 
-   Indoor potted olives, round coffee tables and gym machines stay as placeholders (0), because no free model beat
-   them. Change a number to choose another picture.
+   Round coffee tables and gym machines stay as placeholders, because no free model beat them. To choose another
+   model, replace `auto` with a picture number from picks.html, the first 8 letters of a BlenderKit id, or `0` for the
+   placeholder. When the checked defaults change, `install` refreshes the candidate list by itself.
 3. `python blender/blenderkit_picker.py install` downloads the picks into the swap folders and credits them in
    `assets/BLENDERKIT_CREDITS.md`. Free models download without a login; if BlenderKit ever asks for one, pass
    `--key <your API key>` (BlenderKit website > profile > API key).

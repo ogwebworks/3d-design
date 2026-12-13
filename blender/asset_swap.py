@@ -208,8 +208,15 @@ FURN_ROTATE = {"lounge_chair_ottoman": math.pi,
                "sofa_curved": math.pi}   # curved placeholders face the centre of their arc (+Y), models face -Y
 # kinds whose model is scaled (uniformly) so its width matches the placeholder's: sizes that the plan fixes
 FIT_WIDTH = {"sofa", "sofa_sectional", "coffee_table_block", "desk", "bench"}   # not "bed": it includes nightstands
+# kinds scaled (uniformly) so the model's height matches the placeholder's; MAX_WIDTH then squeezes a too-wide
+# crown horizontally (plants only: a 2.4 m wide tree would grow through the window wall)
+FIT_HEIGHT = {"olive_pot"}
+MAX_WIDTH = {"olive_pot": 1.5}
 FURN_MATERIALS = {
     "lounge_chair": {"pillow": "cognac_leather"},
+    "olive_pot": {"pot": "terracotta_pot"},                         # BlenderKit "Ficus tree": grey pot -> terracotta
+    "dining_chair_cane": {"mat_50009": "walnut_millwork"},          # black-stained frame -> walnut (Gemini UA-01)
+    "sofa_curved": {"material.001": "oatmeal_boucle"},              # stark white -> oatmeal boucle
     "pendant_globe": {"glass": "lamp_shade_glow", "globe": "lamp_shade_glow"},
 }
 
@@ -249,6 +256,12 @@ def swap_furniture():
             if kind in FIT_WIDTH and "swap_dims" in ob:
                 f = min(max(float(ob["swap_dims"][0]) / mw, 0.85), 1.15)   # fit the plan, but never distort a model
                 e.scale = (e.scale[0] * f, e.scale[1] * f, e.scale[2] * f)
+            if kind in FIT_HEIGHT and "swap_dims" in ob:
+                f = min(max(float(ob["swap_dims"][2]) / h, 0.6), 1.6)
+                e.scale = (e.scale[0] * f, e.scale[1] * f, e.scale[2] * f)
+            if kind in MAX_WIDTH and max(mw, md) * f > MAX_WIDTH[kind]:
+                q = MAX_WIDTH[kind] / (max(mw, md) * f)
+                e.scale = (e.scale[0] * q, e.scale[1] * q, e.scale[2])
             if ob.get("swap_anchor") == "back":          # placeholder origin = its back edge (bed head at the wall)
                 e.location -= ob.matrix_world.to_3x3().normalized() @ Vector((0.0, md * f / 2, 0.0))
             if kind in FURN_ROTATE:

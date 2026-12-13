@@ -6,9 +6,9 @@ into assets/models/... where asset_swap.py swaps them into the whole building on
                 For each kind: free BlenderKit models, filtered by a realistic size for that kind (no "pizza" for
                 "olive tree"), ranked by user rating. Writes
                     renders/blenderkit/picks.html   <- open in a browser: numbered pictures, sizes, ratings, links
-                    renders/blenderkit/picks.txt    <- one line per kind, "sofa_curved = 1" (1 = best ranked)
-    2. choose   Edit picks.txt: change a number to the picture you like, or 0 to keep the placeholder.
-                (Or leave it: the best-ranked model is installed.)
+                    renders/blenderkit/picks.txt    <- one line per kind, "sofa_curved = auto"
+    2. choose   Edit picks.txt: "auto" installs the model checked against the Gemini images (CURATED below), a
+                number the picture in picks.html, an 8-letter id prefix that model, 0 the placeholder.
     3. install  python blender/blenderkit_picker.py install
                 Downloads the chosen .blend files into the swap folders (skips ones already there).
                 Then:  blender -b -P blender/build_all.py
@@ -40,6 +40,7 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "renders", "blenderkit")
 MODELS = os.path.join(ROOT, "assets", "models")
 API = "https://www.blenderkit.com/api/v1"
+PICKS_VERSION = 2          # raise when CURATED changes: old candidate lists / picks files are refreshed
 UA = {"User-Agent": "MeridianWilshire-BlenderKitPicker/1.0 (Blender archviz pipeline)"}
 
 # kind -> (folder under assets/models, search phrases, width range m (X), height range m (Z), style note)
@@ -79,7 +80,7 @@ MUST = {
     "counter_stool": (["stool"], ["foot", "step"]), "bar_stool": (["stool", "bar chair"], ["foot", "step"]),
     "tub_chair": (["chair", "armchair"], ["office", "dining", "table"]),
     "bed": (["bed"], ["day bed", "daybed", "table", "bunk", "baby", "dog", "cat"]),
-    "olive_pot": (["olive"], ["oil", "pizza", "branch", "montra"]),
+    "olive_pot": (["olive", "ficus", "tree"], ["oil", "pizza", "branch", "montra", "barrel", "sofa", "chair", "palm"]),
     "coffee_table_round": (["table"], ["dining", "chair", "glass"]),
     "floor_lamp": (["lamp"], ["table lamp", "desk", "street"]),
     "treadmill": (["treadmill"], ["industrial", "conveyor", "roller"]), "spin_bike": (["bike", "cycle"], ["city", "motor", "bmx"]),
@@ -99,7 +100,7 @@ def _relevant(kind, r):
 # because no free model beat it.
 CURATED = {
     "palm": "a0afd1bf-1b58-4123-b197-b5f90d239097",               # Palm Tree Medium Dense
-    "sofa_curved": "b591e05b-f889-4a5c-8cdb-66dfd1b300ca",        # Peru 3-Seater Sofa (cream, rounded)
+    "sofa_curved": "e3e6076e-f1e1-43fd-af70-3e56c44d3798",        # Curved sofa (crescent, gold legs; UA-01)
     "sofa": "6c3a7bfe-17e4-4a3d-bb73-70521f630a1d",               # Grammercy Modern Linen Sofa
     "dining_chair_cane": "33ef21d4-fe67-43e4-b5f6-7d6bcd5190d4",  # wood frame, cane back
     "counter_stool": "126ac079-3b52-4671-b6f5-f022fd043a3f",      # sheepskin/boucle seat, wood
@@ -107,7 +108,8 @@ CURATED = {
     "tub_chair": "69ebca58-6e00-4fdb-a164-ea554cba7c17",          # Turoy cognac leather swivel (AMN-08)
     "bed": "b0e34875-cf2c-491f-9724-46b1ce3903e9",                # Floss Bed (cream upholstered, UA-03)
     "floor_lamp": "d407e6eb-cde8-44c6-984d-abca45983d50",         # linen-shade floor lamp
-    "olive_pot": None, "coffee_table_round": None, "treadmill": None, "spin_bike": None, "power_rack": None,
+    "olive_pot": "52dc1079-573c-4648-9888-92c92660ec31",          # "Ficus tree": willow-leaf standard, reads as olive
+    "coffee_table_round": None, "treadmill": None, "spin_bike": None, "power_rack": None,
 }
 
 
@@ -153,6 +155,31 @@ def _get(url, key="", binary=False, tries=4):
             time.sleep(2 ** i)
 
 
+def _record(kind, r, phrase):
+    """Candidate entry from a search result, or None if it has no .blend file."""
+    dp = r.get("dictParameters") or {}
+    w, d, h = (float(dp.get(k) or 0) for k in ("dimensionX", "dimensionY", "dimensionZ"))
+    blend = next((f for f in r.get("files", []) if f.get("fileType") == "blend"), None)
+    if not blend:
+        return None
+    quality = float((r.get("ratingsAverage") or {}).get("quality") or 6.0)
+    votes = int((r.get("ratingsCount") or {}).get("quality") or 0) if isinstance(r.get("ratingsCount"), dict) else 0
+    faces = int(dp.get("faceCount") or 0)
+    # vote-weighted rating: one 10/10 vote must not beat twenty 9/10 votes (pulls few-vote models to 7)
+    weighted = (quality * votes + 7.0 * 3) / (votes + 3)
+    rank = weighted + 0.3 * math.log10(1 + float(r.get("score") or 0))
+    rank -= 1.5 if faces > 1_500_000 else 0                 # very heavy models slow every render
+    rank += 0.4 if r.get("verificationStatus") == "validated" else 0
+    return {
+        "kind": kind, "id": r["id"], "name": r.get("displayName") or r.get("name"),
+        "author": (r.get("author") or {}).get("fullName", ""), "license": r.get("license", ""),
+        "w": round(w, 2), "d": round(d, 2), "h": round(h, 2), "faces": faces, "quality": round(quality, 1), "votes": votes,
+        "thumb": r.get("thumbnailMiddleUrl") or r.get("thumbnailSmallUrl") or "",
+        "download": blend["downloadUrl"], "page": f"https://www.blenderkit.com/asset-gallery-detail/{r['id']}/",
+        "rank": round(rank, 2), "query": phrase,
+    }
+
+
 def search_kind(kind, key="", n=4):
     folder, phrases, (w0, w1), (h0, h1), _ = CATALOG[kind]
     seen, pool = set(), []
@@ -164,32 +191,24 @@ def search_kind(kind, key="", n=4):
                 continue
             seen.add(r["id"])
             dp = r.get("dictParameters") or {}
-            w, d, h = (float(dp.get(k) or 0) for k in ("dimensionX", "dimensionY", "dimensionZ"))
+            w, h = float(dp.get("dimensionX") or 0), float(dp.get("dimensionZ") or 0)
             if not (w0 <= w <= w1 and h0 <= h <= h1):
                 continue                                          # wrong object or wrong scale
-            blend = next((f for f in r.get("files", []) if f.get("fileType") == "blend"), None)
-            if not blend:
-                continue
-            quality = float((r.get("ratingsAverage") or {}).get("quality") or 6.0)
-            votes = int((r.get("ratingsCount") or {}).get("quality") or 0) if isinstance(r.get("ratingsCount"), dict) else 0
-            faces = int(dp.get("faceCount") or 0)
-            # vote-weighted rating: one 10/10 vote must not beat twenty 9/10 votes (pulls few-vote models to 7)
-            weighted = (quality * votes + 7.0 * 3) / (votes + 3)
-            rank = weighted + 0.3 * math.log10(1 + float(r.get("score") or 0))
-            rank -= 1.5 if faces > 1_500_000 else 0                 # very heavy models slow every render
-            rank += 0.4 if r.get("verificationStatus") == "validated" else 0
-            pool.append({
-                "kind": kind, "id": r["id"], "name": r.get("displayName") or r.get("name"),
-                "author": (r.get("author") or {}).get("fullName", ""), "license": r.get("license", ""),
-                "w": round(w, 2), "d": round(d, 2), "h": round(h, 2), "faces": faces, "quality": round(quality, 1), "votes": votes,
-                "thumb": r.get("thumbnailMiddleUrl") or r.get("thumbnailSmallUrl") or "",
-                "download": blend["downloadUrl"], "page": f"https://www.blenderkit.com/asset-gallery-detail/{r['id']}/",
-                "rank": round(rank, 2), "query": phrase,
-            })
+            c = _record(kind, r, phrase)
+            if c:
+                pool.append(c)
     pool.sort(key=lambda c: -c["rank"])
     top = pool[:n]
-    cur = next((c for c in pool[n:] if c["id"] == CURATED.get(kind)), None)
-    return top + [cur] if cur else top              # the hand-checked pick is always offered
+    want = CURATED.get(kind)
+    if want and all(c["id"] != want for c in top):     # the hand-checked pick is always offered, found or not
+        cur = next((c for c in pool if c["id"] == want), None)
+        if cur is None:
+            q = urllib.parse.quote_plus(f"asset_id:{want}")
+            res = _get(f"{API}/search/?query={q}&dict_parameters=1", key).get("results", [])
+            cur = _record(kind, res[0], "curated") if res else None
+        if cur:
+            top.append(cur)
+    return top
 
 
 def cmd_search(argv):
@@ -213,34 +232,51 @@ def cmd_search(argv):
                   f"rating {c['quality']} ({c['votes']} votes)  {c['faces']:,} faces")
         if not cands[kind]:
             print("   no free model of a plausible size (placeholder stays)")
+    cands["_version"] = PICKS_VERSION
     json.dump(cands, open(cand_path, "w", encoding="utf-8"), indent=1)
     picks_path = os.path.join(OUT, "picks.txt")
     old = _read_picks(picks_path)
     with open(picks_path, "w", encoding="utf-8") as f:
-        f.write("# kind = number of the picture in picks.html (1 = best ranked), 0 = keep the placeholder\n")
+        f.write(f"# picks v{PICKS_VERSION}\n# kind = auto (the checked default), a number from picks.html "
+                "(1 = best ranked), the first 8 letters of a BlenderKit id, or 0 = keep the placeholder\n")
         for kind in CATALOG:
             if kind in cands:
-                f.write(f"{kind} = {old.get(kind, _default_pick(kind, cands[kind]))}\n")
+                f.write(f"{kind} = {old.get(kind, 'auto')}\n")
     _write_html(cands, os.path.join(OUT, "picks.html"))
     print(f"[blenderkit] open {os.path.join(OUT, 'picks.html')} , edit {picks_path} if you want other picks,\n"
           f"             then run:  python blender/blenderkit_picker.py install")
 
 
 def _read_picks(path):
+    """kind -> int, 'auto' or an id prefix. Files written by an older version (numbers filled in automatically,
+    which point at different models once the defaults change) are ignored."""
     picks = {}
     if os.path.exists(path):
-        for line in open(path, encoding="utf-8"):
+        text = open(path, encoding="utf-8").read()
+        if f"# picks v{PICKS_VERSION}" not in text:
+            return {}
+        for line in text.splitlines():
             line = line.split("#", 1)[0].strip()
             if "=" in line:
                 k, v = (s.strip() for s in line.split("=", 1))
-                if v.isdigit():
-                    picks[k] = int(v)
+                picks[k] = int(v) if v.isdigit() else v.lower()
     return picks
+
+
+def _choose(kind, lst, choice):
+    """The candidate for a picks.txt value, or None for the placeholder."""
+    if choice in (None, "auto", ""):
+        choice = _default_pick(kind, lst)
+    if isinstance(choice, int):
+        return lst[min(choice, len(lst)) - 1] if choice > 0 and lst else None
+    return next((c for c in lst if c["id"].startswith(choice)), None)
 
 
 def _write_html(cands, path):
     rows = []
     for kind, lst in cands.items():
+        if kind not in CATALOG:
+            continue
         note = CATALOG.get(kind, ("", [], (0, 0), (0, 0), ""))[4]
         cells = []
         for i, c in enumerate(lst, 1):
@@ -275,6 +311,10 @@ def cmd_install(argv):
         print("[blenderkit] no candidates yet - searching first")
         cmd_search([a for a in argv if a != "install"])
     cands = json.load(open(cand_path, encoding="utf-8"))
+    if cands.get("_version") != PICKS_VERSION:          # defaults changed since the last search: refresh the list
+        print("[blenderkit] the checked picks were updated - refreshing the candidates")
+        cmd_search([a for a in argv if a != "install"])
+        cands = json.load(open(cand_path, encoding="utf-8"))
     picks = _read_picks(os.path.join(OUT, "picks.txt"))
     credits_path = os.path.join(ROOT, "assets", "BLENDERKIT_CREDITS.md")
     credits = {}
@@ -286,12 +326,14 @@ def cmd_install(argv):
     for kind, lst in cands.items():
         if (only and kind not in only) or kind not in CATALOG:
             continue
-        choice = picks.get(kind, _default_pick(kind, lst))
         folder = os.path.join(MODELS, *CATALOG[kind][0].split("/"))
-        if choice == 0 or not lst:
-            print(f"[blenderkit] {kind:20s} -> placeholder (pick 0)")
+        c = _choose(kind, lst, picks.get(kind, "auto"))
+        if c is None:
+            print(f"[blenderkit] {kind:20s} -> placeholder")
+            for old in (os.listdir(folder) if os.path.isdir(folder) else []):   # remove an earlier pick
+                if old.startswith("bk_"):
+                    os.remove(os.path.join(folder, old))
             continue
-        c = lst[min(choice, len(lst)) - 1]
         os.makedirs(folder, exist_ok=True)
         dst = os.path.join(folder, f"bk_{c['id'][:8]}.blend")
         for old in os.listdir(folder):           # one model per kind: a new pick replaces the previous file
