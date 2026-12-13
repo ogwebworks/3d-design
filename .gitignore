@@ -15,6 +15,7 @@ __pycache__/
 assets/textures/
 assets/hdri/
 assets/DOWNLOADED_CREDITS.md
+assets/BLENDERKIT_CREDITS.md
 
 # local download bundle (a copy of the repo itself)
 meridian_wilshire_project.zip

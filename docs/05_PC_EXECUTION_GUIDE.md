@@ -310,3 +310,28 @@ Custom domain: buy one (e.g. themeridianwilshire.com, after checking it's not so
 | Google 3D Tiles (optional) | Pay-as-you-go (small for a few imports, so check current pricing) |
 | Hosting (Cloudflare Pages / Netlify) | **$0** plus a domain at about $12 per year |
 | Optional Unreal Pixel Streaming | About $1–3 per GPU-hour |
+
+## One command for everything (Windows): `run_pipeline.ps1`
+
+From `D:\3d-design` in PowerShell:
+
+```
+powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1 -Quick
+```
+
+This runs, in order:
+1. `git pull`
+2. `fetch_assets.py` (Poly Haven textures, sky image, trees, furniture)
+3. `blenderkit_picker.py` (search the first time, then install the picks)
+4. `build_all.py`
+5. A render
+
+`-Quick` renders only UA-01 at half size with 128 samples, to check things fast. Without `-Quick` it renders every
+interior camera at 4K with 256 samples (hours on two Quadro P2000s).
+
+Options:
+* `-Views stills`: exterior cameras instead of interiors.
+* `-Only UA-01,UA-03`: just these cameras.
+* `-Search`: refresh the BlenderKit candidates.
+* `-NoRender`: stop after the build.
+* `-Blender "<path to blender.exe>"`: use a different Blender (the default is `D:\New Folder\blender.exe`).

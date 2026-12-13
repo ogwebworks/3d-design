@@ -153,7 +153,8 @@ def swap(kinds=None):
 # palette of the gallery images (e.g. black leather -> cognac).
 FURN_DIR = os.path.join(MODEL_DIR, "furniture")
 # extra turn (radians) for models whose front is not -Y (checked in test renders)
-FURN_ROTATE = {"lounge_chair_ottoman": math.pi}
+FURN_ROTATE = {"lounge_chair_ottoman": math.pi,
+               "sofa_curved": math.pi}   # curved placeholders face the centre of their arc (+Y), models face -Y
 # kinds whose model is scaled (uniformly) so its width matches the placeholder's: sizes that the plan fixes
 FIT_WIDTH = {"sofa", "sofa_sectional", "coffee_table_block", "desk", "bench"}   # not "bed": it includes nightstands
 FURN_MATERIALS = {
@@ -185,18 +186,20 @@ def swap_furniture():
                 for key, mat in FURN_MATERIALS.get(kind, {}).items():
                     if slot.material and key in slot.material.name.lower() and ("M_" + mat) in bpy.data.materials:
                         slot.material = bpy.data.materials["M_" + mat]
-        mw = 1.0
-        if kind in FIT_WIDTH:
-            pts = [o.matrix_world @ Vector(c) for o in col.all_objects if o.type == "MESH" for c in o.bound_box]
-            mw = max(max(p.x for p in pts) - min(p.x for p in pts), 1e-3)
+        pts = [o.matrix_world @ Vector(c) for o in col.all_objects if o.type == "MESH" for c in o.bound_box]
+        mw = max(max(p.x for p in pts) - min(p.x for p in pts), 1e-3)
+        md = max(max(p.y for p in pts) - min(p.y for p in pts), 1e-3)
         for ob in obs:
             e = bpy.data.objects.new(ob.name.replace("FURN_", "MODEL_").replace("LIGHT_", "MODEL_"), None)
             e.instance_type = "COLLECTION"
             e.instance_collection = col
             e.matrix_world = ob.matrix_world.copy()
+            f = 1.0
             if kind in FIT_WIDTH and "swap_dims" in ob:
-                f = float(ob["swap_dims"][0]) / mw
+                f = min(max(float(ob["swap_dims"][0]) / mw, 0.85), 1.15)   # fit the plan, but never distort a model
                 e.scale = (e.scale[0] * f, e.scale[1] * f, e.scale[2] * f)
+            if ob.get("swap_anchor") == "back":          # placeholder origin = its back edge (bed head at the wall)
+                e.location -= ob.matrix_world.to_3x3().normalized() @ Vector((0.0, md * f / 2, 0.0))
             if kind in FURN_ROTATE:
                 e.rotation_euler.z += FURN_ROTATE[kind]
             if "swap_top" in ob:                         # hanging fixture: keep its top at the ceiling point

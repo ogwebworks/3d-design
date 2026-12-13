@@ -263,13 +263,17 @@ def bed(col, loc, rot=0, w=1.95, l=2.1, bedding="bedding_ivory", accent="oatmeal
         p.box(accent, (sx * w / 3.2, -0.6, 0.66), (0.45, 0.14, 0.32))
     if headboard_w:
         p.bb(head_mat, -headboard_w / 2, 0.0, 0.0, headboard_w / 2, 0.12, head_h)
-    if nightstands:
+    if nightstands:                    # separate object: stays when a real bed model replaces the bed
+        ns = Piece("FURN_nightstands")
         for sx in (-1, 1):
             x = sx * (w / 2 + 0.38)
-            p.bb(stand_mat, x - 0.28, -0.42, 0.42, x + 0.28, 0.0, 0.6)
-            table_lamp(p, x - sx * 0.05, -0.2, 0.6, lamp_base, 0.52)
-            book_stack(p, x + sx * 0.12, -0.25, 0.6, 2, 0.18, 0.14)
-    return p.build(col, loc, rot, bevel=0.03)
+            ns.bb(stand_mat, x - 0.28, -0.42, 0.42, x + 0.28, 0.0, 0.6)
+            table_lamp(ns, x - sx * 0.05, -0.2, 0.6, lamp_base, 0.52)
+            book_stack(ns, x + sx * 0.12, -0.25, 0.6, 2, 0.18, 0.14)
+        ns.build(col, loc, rot, bevel=0.03)
+    ob = p.build(col, loc, rot, bevel=0.03)
+    ob["swap_anchor"] = "back"         # origin is the headboard wall: a real bed goes in front of it, not across it
+    return ob
 
 
 def bench(col, loc, rot=0, w=1.4):

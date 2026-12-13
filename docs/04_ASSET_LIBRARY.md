@@ -113,7 +113,27 @@ not suit the Meridian.
 | `toilet` | baths | "wall hung toilet" |
 | `treadmill`, `spin_bike`, `power_rack`, `weight_bench`, `cable_machine`, `dumbbell_rack` | gym | "treadmill", "spin bike", "power rack" |
 
-**BlenderKit route (fastest):**
+**Automatic BlenderKit picker (recommended):** `blender/blenderkit_picker.py`
+1. `python blender/blenderkit_picker.py search` searches BlenderKit's **free** models for every kind. It drops
+   wrong objects (by keywords and by a realistic size range per kind), ranks the rest by vote-weighted rating, and
+   writes `renders/blenderkit/picks.html` (numbered pictures) and `renders/blenderkit/picks.txt` (one number per
+   kind).
+2. The defaults in `picks.txt` are hand-checked against the Gemini images:
+   - Peru sofa (curved), Grammercy linen sofa
+   - wood-and-cane dining chair
+   - Turoy cognac swivel chair (sky lounge)
+   - Floss upholstered bed
+   - stools, a floor lamp and a tall palm
+
+   Indoor potted olives, round coffee tables and gym machines stay as placeholders (0), because no free model beat
+   them. Change a number to choose another picture.
+3. `python blender/blenderkit_picker.py install` downloads the picks into the swap folders and credits them in
+   `assets/BLENDERKIT_CREDITS.md`. Free models download without a login; if BlenderKit ever asks for one, pass
+   `--key <your API key>` (BlenderKit website > profile > API key).
+
+`run_pipeline.ps1` runs these steps automatically before every build and render.
+
+**Manual BlenderKit route (any model, including ones the picker does not offer):**
 1. Install the BlenderKit add-on and log in (free account).
 2. *File > New > General*. The default cube, camera and light can stay: the importer ignores cameras and lights. Delete the cube.
 3. In the BlenderKit search bar choose *Models*, type the search from the table, tick *Free only*, and drag the model onto the centre of the grid.
