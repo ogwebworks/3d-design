@@ -47,7 +47,7 @@ depth/normal guides. Step by step: [docs/07_PHOTOREAL_HYBRID.md](docs/07_PHOTORE
 | [`blender/integrate_google_tiles.py`](blender/integrate_google_tiles.py) | Fits imported Google 3D Tiles to the model: rotate/offset, ground to z=0, clears the plot and street, removes the procedural city underneath |
 | [`blender/export_twinmotion.py`](blender/export_twinmotion.py) | FBX for Twinmotion / D5 / Lumion (building, interiors, city), plus a camera list and a material replacement map |
 | [`blender/export_web.py`](blender/export_web.py) | Exports the glb and metadata for the website |
-| [`web/`](web/) | three.js walkthrough: floor picker, cut-away into furnished floors, 360° tour viewer |
+| [`web/`](web/) | three.js walkthrough: floor picker, cut-away into furnished floors, 360° tour viewer, photo gallery (`web/gallery/`, edit `gallery.json` to add photos) |
 
 ## Quick start
 ```bash

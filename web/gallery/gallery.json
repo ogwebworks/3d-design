@@ -1,0 +1,137 @@
+[
+ {
+  "file": "gallery/cam-hero-exterior.jpg",
+  "thumb": "gallery/thumbs/cam-hero-exterior.jpg",
+  "category": "Exterior",
+  "title": "Wilshire Boulevard frontage",
+  "caption": "Porte-coch\u00e8re, travertine podium and bronze-glass tower at golden hour.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/cam-north-hills.jpg",
+  "thumb": "gallery/thumbs/cam-north-hills.jpg",
+  "category": "Exterior",
+  "title": "From the hills to the north",
+  "caption": "The tower above Westwood, with Century City and Downtown beyond.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/cam-pool-deck.jpg",
+  "thumb": "gallery/thumbs/cam-pool-deck.jpg",
+  "category": "Amenities",
+  "title": "Pool deck \u00b7 Level 3",
+  "caption": "Lap pool, cabanas and olive trees on the podium roof.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-amn-03.jpg",
+  "thumb": "gallery/thumbs/ref-amn-03.jpg",
+  "category": "Amenities",
+  "title": "Fitness centre",
+  "caption": "Floor-to-ceiling glass over Wilshire, walnut ceiling and travertine columns.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-amn-08.jpg",
+  "thumb": "gallery/thumbs/ref-amn-08.jpg",
+  "category": "Amenities",
+  "title": "Sky lounge",
+  "caption": "Backlit onyx bar and lounge seating with sunset views to the ocean.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-ph-01.jpg",
+  "thumb": "gallery/thumbs/ref-ph-01.jpg",
+  "category": "Penthouse",
+  "title": "Penthouse great room",
+  "caption": "Calacatta fireplace wall, grand piano and dining for ten.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-ua-01.jpg",
+  "thumb": "gallery/thumbs/ref-ua-01.jpg",
+  "category": "Residence A",
+  "title": "Living and dining",
+  "caption": "Corner glazing with views to Century City.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-ua-02.jpg",
+  "thumb": "gallery/thumbs/ref-ua-02.jpg",
+  "category": "Residence A",
+  "title": "Kitchen",
+  "caption": "Calacatta island, walnut cabinetry and brass pendants.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-ua-03.jpg",
+  "thumb": "gallery/thumbs/ref-ua-03.jpg",
+  "category": "Residence A",
+  "title": "Primary bedroom",
+  "caption": "Upholstered wall, walnut panels and a view to the hills.",
+  "w": 1248,
+  "h": 832
+ },
+ {
+  "file": "gallery/ref-ua-04.jpg",
+  "thumb": "gallery/thumbs/ref-ua-04.jpg",
+  "category": "Residence A",
+  "title": "Primary bathroom",
+  "caption": "Marble walk-in shower, freestanding tub and double vanity.",
+  "w": 1248,
+  "h": 832
+ },
+ {
+  "file": "gallery/ref-ua-05.jpg",
+  "thumb": "gallery/thumbs/ref-ua-05.jpg",
+  "category": "Residence A",
+  "title": "Bedroom 2",
+  "caption": "Linen, light oak and a desk at the window.",
+  "w": 1248,
+  "h": 832
+ },
+ {
+  "file": "gallery/ref-ua-07.jpg",
+  "thumb": "gallery/thumbs/ref-ua-07.jpg",
+  "category": "Residence A",
+  "title": "Den",
+  "caption": "Walnut library wall with a reading corner.",
+  "w": 1248,
+  "h": 832
+ },
+ {
+  "file": "gallery/ref-ua-08.jpg",
+  "thumb": "gallery/thumbs/ref-ua-08.jpg",
+  "category": "Residence A",
+  "title": "Balcony",
+  "caption": "Sliding glass walls open to the terrace and the coast.",
+  "w": 1344,
+  "h": 756
+ },
+ {
+  "file": "gallery/ref-ub-01.jpg",
+  "thumb": "gallery/thumbs/ref-ub-01.jpg",
+  "category": "Residence B",
+  "title": "Living and dining",
+  "caption": "Open plan with corner views and built-in shelving.",
+  "w": 1493,
+  "h": 640
+ },
+ {
+  "file": "gallery/ref-ub-02.jpg",
+  "thumb": "gallery/thumbs/ref-ub-02.jpg",
+  "category": "Residence B",
+  "title": "Kitchen",
+  "caption": "Marble island and integrated appliances.",
+  "w": 1344,
+  "h": 756
+ }
+]

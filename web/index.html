@@ -40,6 +40,36 @@
   #pano .bar button:hover { background:#fff; color:#000; }
   #pano .msg { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:#ddd; font-size:14px; text-align:center; padding:40px; pointer-events:none; }
   #status { position:fixed; left:24px; top:92px; font-size:12px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.5); }
+  #gallery { position:fixed; inset:0; z-index:20; background:var(--sand); overflow-y:auto; padding:28px clamp(16px,4vw,56px) 48px; }
+  #gallery[hidden], #lightbox[hidden] { display:none; }
+  .g-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .g-head h2 { font-family:"Cormorant Garamond", serif; font-size:40px; font-weight:600; margin:0; line-height:1; }
+  .g-head p { margin:6px 0 0; color:var(--muted); font-size:13px; }
+  .g-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px; }
+  .g-tabs button[aria-pressed="true"] { background:var(--dark); color:#fff; }
+  .g-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; }
+  .g-item { all:unset; cursor:pointer; position:relative; border-radius:10px; overflow:hidden; aspect-ratio:16/10; background:#d9d2c6; box-shadow:0 4px 18px rgba(0,0,0,.08); }
+  .g-item img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .5s ease; }
+  .g-item:hover img, .g-item:focus-visible img { transform:scale(1.04); }
+  .g-item:focus-visible { outline:2px solid var(--bronze); outline-offset:3px; }
+  .g-item span { position:absolute; left:0; right:0; bottom:0; padding:28px 14px 12px; color:#fff; background:linear-gradient(transparent, rgba(0,0,0,.6)); display:flex; flex-direction:column; }
+  .g-item b { font-weight:500; font-size:15px; }
+  .g-item small { opacity:.8; font-size:11px; letter-spacing:.1em; text-transform:uppercase; }
+  .g-empty { color:var(--muted); }
+  .g-note { margin-top:28px; color:var(--muted); font-size:12px; }
+  #lightbox { position:fixed; inset:0; z-index:30; background:rgba(12,10,8,.97); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:56px 64px 24px; }
+  #lightbox img { max-width:100%; max-height:calc(100% - 70px); object-fit:contain; border-radius:4px; }
+  #lightbox .lb-text { color:#eee; text-align:center; margin-top:14px; font-size:13px; max-width:760px; }
+  #lightbox .lb-title { font-family:"Cormorant Garamond", serif; font-size:24px; display:block; }
+  #lightbox .lb-cap { opacity:.75; }
+  #lightbox .lb-count { position:fixed; top:20px; left:24px; color:#aaa; font-size:12px; }
+  #lightbox button { position:fixed; border-color:rgba(255,255,255,.6); color:#fff; }
+  #lightbox button[hidden] { display:none; }
+  #lightbox button:hover { background:#fff; color:#000; }
+  #lightbox .lb-close { top:16px; right:18px; }
+  #lightbox .lb-prev, #lightbox .lb-next { top:50%; transform:translateY(-50%); width:44px; height:44px; padding:0; font-size:20px; }
+  #lightbox .lb-prev { left:12px; } #lightbox .lb-next { right:12px; }
+  @media (max-width: 760px) { #lightbox { padding:56px 8px 16px; } #lightbox .lb-prev, #lightbox .lb-next { top:auto; bottom:16px; transform:none; } }
   @media (max-width: 760px) { #panel { top:auto; height:46%; left:10px; right:10px; width:auto; } #toolbar { bottom:auto; top:90px; left:12px; flex-wrap:wrap; } }
 </style>
 <script type="importmap">
@@ -62,6 +92,24 @@
   <button id="bOrbit" class="on" title="Slowly rotate the view">Auto-rotate</button>
   <button id="bCut" title="Hide the floors above the selected floor">Cut-away</button>
   <button id="bReset" title="Back to the overview">Overview</button>
+  <button id="bGallery" title="Photo gallery of the residences and amenities">Gallery</button>
+</div>
+<section id="gallery" hidden aria-label="Photo gallery">
+  <div class="g-head">
+    <div><h2>Gallery</h2><p>Residences, amenities and views of The Meridian Wilshire</p></div>
+    <button class="g-close">Back to 3D model</button>
+  </div>
+  <div class="g-tabs" role="group" aria-label="Filter by area"></div>
+  <div class="g-grid"></div>
+  <p class="g-note">Artist's impressions. Furnishings, views and finishes are illustrative and may differ from the final building.</p>
+</section>
+<div id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <span class="lb-count"></span>
+  <img alt="">
+  <div class="lb-text"><span class="lb-title"></span><span class="lb-cap"></span></div>
+  <button class="lb-prev" aria-label="Previous photo">&#8249;</button>
+  <button class="lb-next" aria-label="Next photo">&#8250;</button>
+  <button class="lb-close">Close</button>
 </div>
 <div id="pano" role="dialog" aria-label="360 degree view">
   <canvas id="pc"></canvas>
@@ -69,5 +117,6 @@
   <div class="bar"><span id="ptitle">360°</span><button id="pclose">Close</button></div>
 </div>
 <script type="module" src="app.js"></script>
+<script type="module" src="gallery.js"></script>
 </body>
 </html>
