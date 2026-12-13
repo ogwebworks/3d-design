@@ -157,25 +157,84 @@ def mat_city_blocks():
     u = N.new("ShaderNodeMath"); u.operation = "ADD"; L.new(ux.outputs[0], u.inputs[0]); L.new(uy.outputs[0], u.inputs[1])
     comb = N.new("ShaderNodeCombineXYZ")
     L.new(u.outputs[0], comb.inputs["X"]); L.new(sep_p.outputs["Z"], comb.inputs["Y"])
+    # per-building window module from the tint value: ribbon-window offices, punched-window apartments, ...
+    wmod = N.new("ShaderNodeMapRange")
+    L.new(attr.outputs["Fac"], wmod.inputs["Value"])
+    wmod.inputs["To Min"].default_value, wmod.inputs["To Max"].default_value = 1.7, 3.6
+    mort = N.new("ShaderNodeMapRange")
+    frac = N.new("ShaderNodeMath"); frac.operation = "FRACT"
+    tmul = N.new("ShaderNodeMath"); tmul.operation = "MULTIPLY"; tmul.inputs[1].default_value = 7.31
+    L.new(attr.outputs["Fac"], tmul.inputs[0]); L.new(tmul.outputs[0], frac.inputs[0])
+    L.new(frac.outputs[0], mort.inputs["Value"])
+    mort.inputs["To Min"].default_value, mort.inputs["To Max"].default_value = 0.35, 0.85
     brick = N.new("ShaderNodeTexBrick")
     brick.offset = 0.0
     brick.inputs["Scale"].default_value = 1.0
-    brick.inputs["Mortar Size"].default_value = 0.55
-    brick.inputs["Brick Width"].default_value = 2.6
+    L.new(mort.outputs["Result"], brick.inputs["Mortar Size"])
+    L.new(wmod.outputs["Result"], brick.inputs["Brick Width"])
     brick.inputs["Row Height"].default_value = 3.3
+    brick.inputs["Color1"].default_value = hex_rgba("#2B323B")      # glass: dark, sky-reflecting and lit panes
+    brick.inputs["Color2"].default_value = hex_rgba("#7C8794")
+    brick.inputs["Mortar"].default_value = hex_rgba("#3A4048")       # storefront band between the panes
+    try:
+        brick.inputs["Bias"].default_value = -0.35
+    except KeyError:
+        pass
     L.new(comb.outputs[0], brick.inputs["Vector"])
     win = N.new("ShaderNodeMath"); win.operation = "SUBTRACT"; win.inputs[0].default_value = 1.0
     L.new(brick.outputs["Fac"], win.inputs[1])                   # 1 = window, 0 = wall
+    # ground floor: storefront glass band below 4 m on taller buildings
+    low = N.new("ShaderNodeMath"); low.operation = "LESS_THAN"; low.inputs[1].default_value = 3.8
+    L.new(sep_p.outputs["Z"], low.inputs[0])
+    shop = N.new("ShaderNodeMath"); shop.operation = "MAXIMUM"
+    lowz = N.new("ShaderNodeMath"); lowz.operation = "MULTIPLY"; lowz.inputs[1].default_value = 0.85
+    L.new(low.outputs[0], lowz.inputs[0])
+    L.new(win.outputs[0], shop.inputs[0]); L.new(lowz.outputs[0], shop.inputs[1])
     mask = N.new("ShaderNodeMath"); mask.operation = "MULTIPLY"
-    L.new(win.outputs[0], mask.inputs[0]); L.new(vert.outputs[0], mask.inputs[1])
+    L.new(shop.outputs[0], mask.inputs[0]); L.new(vert.outputs[0], mask.inputs[1])
+    # stucco grime: large soft noise + vertical rain streaks darken the walls a little
+    tc = N.new("ShaderNodeTexCoord")
+    nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 0.08
+    try:
+        nz.inputs["Detail"].default_value = 6.0
+    except KeyError:
+        pass
+    L.new(tc.outputs["Object"], nz.inputs["Vector"])
+    streak_v = N.new("ShaderNodeMapping"); streak_v.inputs["Scale"].default_value = (1.6, 1.6, 0.04)
+    L.new(tc.outputs["Object"], streak_v.inputs["Vector"])
+    streak = N.new("ShaderNodeTexNoise"); streak.inputs["Scale"].default_value = 2.2
+    L.new(streak_v.outputs["Vector"], streak.inputs["Vector"])
+    grime = N.new("ShaderNodeMix"); grime.data_type = "FLOAT"
+    grime.inputs["Factor"].default_value = 0.5
+    L.new(nz.outputs["Fac"], grime.inputs["A"]); L.new(streak.outputs["Fac"], grime.inputs["B"])
+    gr = N.new("ShaderNodeMapRange")
+    L.new(grime.outputs["Result"], gr.inputs["Value"])
+    gr.inputs["From Min"].default_value, gr.inputs["From Max"].default_value = 0.35, 0.7
+    gr.inputs["To Min"].default_value, gr.inputs["To Max"].default_value = 0.78, 1.0
+    wall = N.new("ShaderNodeMix"); wall.data_type = "RGBA"; wall.blend_type = "MULTIPLY"
+    wall.inputs["Factor"].default_value = 1.0
+    L.new(ramp.outputs["Color"], wall.inputs["A"])
+    grey = N.new("ShaderNodeCombineColor")
+    for k in ("Red", "Green", "Blue"):
+        L.new(gr.outputs["Result"], grey.inputs[k])
+    L.new(grey.outputs["Color"], wall.inputs["B"])
+    # roofs (horizontal faces): grey membrane / gravel, not facade stucco
+    roofmix = N.new("ShaderNodeMix"); roofmix.data_type = "RGBA"
+    L.new(vert.outputs[0], roofmix.inputs["Factor"])
+    roofcol = N.new("ShaderNodeMix"); roofcol.data_type = "RGBA"
+    L.new(nz.outputs["Fac"], roofcol.inputs["Factor"])
+    roofcol.inputs["A"].default_value = hex_rgba("#8E8A84")
+    roofcol.inputs["B"].default_value = hex_rgba("#C9C5BD")
+    L.new(roofcol.outputs["Result"], roofmix.inputs["A"])
+    L.new(wall.outputs["Result"], roofmix.inputs["B"])
     col = N.new("ShaderNodeMix"); col.data_type = "RGBA"
     L.new(mask.outputs[0], col.inputs["Factor"])
-    L.new(ramp.outputs["Color"], col.inputs["A"])
-    col.inputs["B"].default_value = hex_rgba("#3A4048")
+    L.new(roofmix.outputs["Result"], col.inputs["A"])
+    L.new(brick.outputs["Color"], col.inputs["B"])
     L.new(col.outputs["Result"], bsdf.inputs["Base Color"])
     rough = N.new("ShaderNodeMapRange")
     L.new(mask.outputs[0], rough.inputs["Value"])
-    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.8, 0.06
+    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.85, 0.05
     L.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
     return m
 
@@ -196,8 +255,14 @@ def add_haze(m, near=250.0, far=3800.0, max_fac=0.8, color="#D6C4B0", strength=1
     except (AttributeError, TypeError):
         pass
     L.new(lp.outputs["Ray Length"], mr.inputs["Value"])
+    # "seen directly": camera rays AND rays that only went through glass (no diffuse / glossy bounce yet), so the
+    # city seen from the interiors through the windows gets the same haze as from outside (it was crisp white boxes)
+    bounces = N.new("ShaderNodeMath"); bounces.operation = "ADD"
+    L.new(lp.outputs["Diffuse Depth"], bounces.inputs[0]); L.new(lp.outputs["Glossy Depth"], bounces.inputs[1])
+    direct = N.new("ShaderNodeMath"); direct.operation = "LESS_THAN"; direct.inputs[1].default_value = 0.5
+    L.new(bounces.outputs[0], direct.inputs[0])
     cam = N.new("ShaderNodeMath"); cam.operation = "MULTIPLY"
-    L.new(mr.outputs["Result"], cam.inputs[0]); L.new(lp.outputs["Is Camera Ray"], cam.inputs[1])
+    L.new(mr.outputs["Result"], cam.inputs[0]); L.new(direct.outputs[0], cam.inputs[1])
     em = N.new("ShaderNodeEmission")
     em.inputs["Color"].default_value = hex_rgba(color)
     em.inputs["Strength"].default_value = strength
