@@ -113,6 +113,11 @@ not suit the Meridian.
 | `toilet` | baths | "wall hung toilet" |
 | `treadmill`, `spin_bike`, `power_rack`, `weight_bench`, `cable_machine`, `dumbbell_rack` | gym | "treadmill", "spin bike", "power rack" |
 
+**Decor (automatic, Poly Haven CC0):** `fetch_assets.py` also downloads a white ceramic bottle vase (`decor_vase`)
+and a carved wooden bowl (`decor_bowl`). When they are present, every vase and bowl drawn on consoles, islands,
+coffee and dining tables and shelves becomes a placeholder, and `asset_swap.py` puts the scanned object there
+instead, sized to the spot. To use other objects, drop a model into `assets/models/furniture/decor_vase/` or `decor_bowl/`.
+
 **Automatic BlenderKit picker (recommended):** `blender/blenderkit_picker.py`
 1. `python blender/blenderkit_picker.py search` searches BlenderKit's **free** models for every kind. It drops
    wrong objects (by keywords and by a realistic size range per kind), ranks the rest by vote-weighted rating, and

@@ -155,7 +155,13 @@ def _mean_luminance(image):
         return 0.4
 
 
-def apply_scanned(nb, maps, tint=None):
+# how far a palette-locked scan's own light/dark detail may swing around the design colour (default 0.85..1.15).
+# Terrazzo needs its chips to read, so it keeps more of the scan's contrast; it is also honed to a soft sheen.
+TINT_RANGE = {"terrazzo_cream": (0.55, 1.3)}
+ROUGH_SCALE = {"terrazzo_cream": 0.45}
+
+
+def apply_scanned(nb, maps, tint=None, key=None):
     vec = nb.coords(scale=(1.0 / maps["size_m"],) * 3)
 
     def img(path, noncolor=False):
@@ -176,7 +182,7 @@ def apply_scanned(nb, maps, tint=None):
         nb.link(c.outputs["Color"], bw.inputs[0])
         mr = nb.node("ShaderNodeMapRange")
         mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.0, 2.0 * mean
-        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 0.85, 1.15
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = TINT_RANGE.get(key, (0.85, 1.15))
         nb.link(bw.outputs[0], mr.inputs["Value"])
         mix = nb.node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
         mix.inputs[0].default_value = 1.0
@@ -186,7 +192,13 @@ def apply_scanned(nb, maps, tint=None):
     else:
         nb.link(c.outputs["Color"], sock(nb.bsdf, "Base Color"))
     if maps.get("rough"):
-        nb.link(img(maps["rough"], True).outputs["Color"], sock(nb.bsdf, "Roughness"))
+        r = img(maps["rough"], True).outputs["Color"]
+        if key in ROUGH_SCALE:
+            m = nb.node("ShaderNodeMath", operation="MULTIPLY")
+            m.inputs[1].default_value = ROUGH_SCALE[key]
+            nb.link(r, m.inputs[0])
+            r = m.outputs[0]
+        nb.link(r, sock(nb.bsdf, "Roughness"))
     if maps.get("normal"):
         nm = nb.node("ShaderNodeNormalMap")
         nb.link(img(maps["normal"], True).outputs["Color"], nm.inputs["Color"])
@@ -194,15 +206,17 @@ def apply_scanned(nb, maps, tint=None):
 
 
 # ----------------------------------------------------------------------------- procedural recipes
-def m_travertine(nb, col="#CCBDAA"):
+def m_travertine(nb, col="#CCBDAA", bold=False):
     base(nb, col, 0.6)
     v = nb.coords(scale=(1.2, 1.2, 6.0))                         # vein-cut: bands run horizontally
     wave = nb.node("ShaderNodeTexWave", wave_type="BANDS", bands_direction="Z")
-    wave.inputs["Scale"].default_value = 3.0
+    wave.inputs["Scale"].default_value = 0.9 if bold else 3.0     # bold: wide book-matched feature-wall bands
     wave.inputs["Distortion"].default_value = 6.0
     wave.inputs["Detail"].default_value = 6.0
     nb.link(v, wave.inputs["Vector"])
-    r = nb.ramp(wave.outputs["Fac"], [(0.0, "#B9A78F"), (0.5, col), (1.0, "#E2D7C4")])
+    stops = ([(0.0, "#9C8468"), (0.3, "#BCA88C"), (0.5, col), (0.75, "#E4DACA"), (1.0, "#B09A7E")] if bold
+             else [(0.0, "#B9A78F"), (0.5, col), (1.0, "#E2D7C4")])
+    r = nb.ramp(wave.outputs["Fac"], stops)
     pits = nb.node("ShaderNodeTexVoronoi")
     pits.inputs["Scale"].default_value = 60
     nb.link(nb.coords(), pits.inputs["Vector"])
@@ -384,6 +398,7 @@ def recipes(pal):
         "warm_white_slab": (base, (P("warm_white_slab", "#E9E4DA"), 0.55)),
         "travertine_podium": (m_travertine, (P("travertine_podium", "#CCBDAA"),)),
         "travertine_furniture": (m_travertine, ("#D6C7B1",)),
+        "travertine_veincut": (m_travertine, ("#CDBDA4", True)),     # AMN-01 feature wall: strong horizontal bands
         "white_oak_floor": (m_planks, (P("white_oak_floor", "#CAAD8F"),)),
         "oak_herringbone": (m_planks, ("#C29F7C", 0.12, 0.6, "#A9865F")),
         "white_oak_furniture": (m_wood, ("#C8A882", "#D9BC98", 0.7)),
@@ -452,7 +467,8 @@ def recipes(pal):
 
 # scans whose colour must not override the design palette (fabrics/leather/rug picked by keyword may come in any
 # colour or pattern): only their detail, roughness and normal are used, tinted with the recipe's own colour
-PALETTE_LOCKED = {"oatmeal_boucle", "oatmeal_linen", "jute_rug", "cognac_leather", "warm_plaster_walls"}
+PALETTE_LOCKED = {"oatmeal_boucle", "oatmeal_linen", "jute_rug", "cognac_leather", "warm_plaster_walls",
+                  "terrazzo_cream"}      # the downloaded terrazzo scan is brown: keep its chips, use the cream
 
 SCANNED_KEYS = ["travertine_podium", "white_oak_floor", "walnut_millwork", "terrazzo_cream",
                 "warm_plaster_walls", "oatmeal_boucle", "oatmeal_linen", "jute_rug", "cognac_leather",
@@ -470,7 +486,7 @@ def build_library(spec, tex_dir=TEX_DIR_DEFAULT):
             if maps:
                 colour = args[0] if args and isinstance(args[0], str) and args[0].startswith("#") else "#888888"
                 base(nb, colour, 0.5)
-                apply_scanned(nb, maps, tint=colour if key in PALETTE_LOCKED else None)
+                apply_scanned(nb, maps, tint=colour if key in PALETTE_LOCKED else None, key=key)
                 mat["source"] = "scanned:" + os.path.basename(os.path.dirname(maps["color"]))
             else:
                 fn(nb, *args)

@@ -62,6 +62,7 @@ class Piece:
         self.name = name
         self.bm = bmesh.new()
         self.mats = []
+        self.decor = []          # (kind, local position, size): real decor models placed by asset_swap
 
     def _mi(self, mat):
         if mat not in self.mats:
@@ -159,7 +160,26 @@ class Piece:
             for p in me.polygons:
                 p.use_smooth = True
         collection.objects.link(ob)
+        rz = Matrix.Rotation(rot_z, 3, "Z")
+        for k, (kind, pos, dims) in enumerate(self.decor):
+            e = bpy.data.objects.new(f"DECOR_{kind}", None)
+            e.empty_display_size = 0.05
+            e.location = Vector(loc) + rz @ Vector(pos)
+            e.rotation_euler.z = rot_z + (k * 2.399) % (2 * math.pi)    # vary the turn of repeated pieces
+            e["swap"], e["swap_dims"] = kind, list(dims)
+            collection.objects.link(e)
         return ob
+
+
+# Real decor models (Poly Haven, downloaded by fetch_assets.py into assets/models/furniture/decor_*): when present,
+# the drawn vases / bowls become placeholders that asset_swap replaces with the scanned objects.
+def _decor_ready(kind):
+    d = os.path.join(ROOT, "assets", "models", "furniture", kind)
+    return os.path.isdir(d) and any(f.lower().endswith((".gltf", ".glb", ".blend", ".fbx", ".obj"))
+                                    for _, _, fs in os.walk(d) for f in fs)
+
+
+DECOR = {k: _decor_ready(k) for k in ("decor_vase", "decor_bowl")}
 
 
 # ----------------------------------------------------------------------------- furniture library (DET sheets)
@@ -224,12 +244,15 @@ def lounge_chair(col, loc, rot=0, ottoman=True, leather="cognac_leather"):
     return ob
 
 
-def coffee_table_round(col, loc, r=0.55, h=0.38, mat="travertine_furniture"):
-    """DET-03: round honed travertine top on a cylinder pedestal."""
+def coffee_table_round(col, loc, r=0.55, h=0.38, mat="travertine_podium"):
+    """DET-03 / Gemini UA-01: chunky round travertine table - a thick top with a soft rounded edge over a wide
+    drum pedestal, a shadow reveal between them. Scanned honed travertine (pits and veining)."""
     p = Piece("FURN_coffee_table")
-    p.cyl(mat, (0, 0, h - 0.04), r, 0.08, 48)
-    p.cyl(mat, (0, 0, (h - 0.08) / 2), r * 0.5, h - 0.08, 40)
-    return p.build(col, loc, bevel=0.015, smooth=True)
+    top_t = 0.1
+    p.cyl(mat, (0, 0, h - top_t / 2), r, top_t, 64)
+    p.cyl(mat, (0, 0, h - top_t - 0.012), r * 0.52, 0.024, 48)                       # shadow reveal
+    p.cyl(mat, (0, 0, (h - top_t - 0.024) / 2), r * 0.6, h - top_t - 0.024, 48, r2=r * 0.56)
+    return p.build(col, loc, bevel=0.03, smooth=True)
 
 
 def side_table(col, loc, mat="travertine_furniture"):
@@ -464,6 +487,9 @@ def table_lamp(p, x, y, z, base="white_ceramic", h=0.55):
 
 def vase_branches(p, x, y, z, h=0.55, vase="white_ceramic"):
     """Ceramic vase with a few olive branches (decor on islands, consoles, tables)."""
+    if DECOR["decor_vase"]:
+        p.decor.append(("decor_vase", (x, y, z), (0.2, 0.2, 0.3 + 0.25 * h)))
+        return
     p.sphere(vase, (x, y, z + 0.1), 0.09, scale=(1, 1, 1.2))
     for k in range(5):
         a = k * 2.4
@@ -474,6 +500,9 @@ def vase_branches(p, x, y, z, h=0.55, vase="white_ceramic"):
 
 
 def bowl(p, x, y, z, r=0.16, mat="walnut_millwork"):
+    if DECOR["decor_bowl"]:
+        p.decor.append(("decor_bowl", (x, y, z), (2 * r, 2 * r, 0.06)))
+        return
     p.cyl(mat, (x, y, z + 0.04), r, 0.08, 28, r2=r * 0.6)
 
 
@@ -1100,7 +1129,7 @@ SWAP_KINDS = {
     "sectional_L": "sofa_sectional", "sofa_straight": "sofa", "sofa_curved": "sofa_curved", "sofa_round": "sofa_curved",
     "coffee_table_round": "coffee_table_round", "block_table": "coffee_table_block", "chair": "dining_chair",
     "cane_chair": "dining_chair_cane", "bed": "bed", "bench": "bench", "fluted_stool": "counter_stool",
-    "bar_stool": "bar_stool", "tub_chair": "tub_chair", "floor_lamp": "floor_lamp", "potted_olive": "olive_pot",
+    "bar_stool": "bar_stool", "tub_chair": "tub_chair", "floor_lamp": "floor_lamp", "potted_olive": "olive_pot", "olive_tree": "olive_pot",
     "agave_pot": "agave_pot", "desk": "desk", "toilet": "toilet", "treadmill": "treadmill", "spin_bike": "spin_bike",
     "power_rack": "power_rack", "weight_bench": "weight_bench", "cable_machine": "cable_machine",
     "dumbbell_rack": "dumbbell_rack",
@@ -1141,6 +1170,9 @@ def area_light(col, name, loc, size, energy, color=WARM, shape="RECTANGLE"):
     ld.color = color
     ob = bpy.data.objects.new(name, ld)
     ob.location = loc
+    # fill panels stand in for bounce light, not fixtures: keep them out of reflections (no hot spot on polished
+    # floors / glass); the visible fixtures (pendants, coves, chandeliers) still reflect
+    ob.visible_glossy = False
     col.objects.link(ob)
     return ob
 
@@ -1155,6 +1187,8 @@ def point_light(col, name, loc, energy, radius=0.05, color=WARM):
         pass
     ob = bpy.data.objects.new(name, ld)
     ob.location = loc
+    if radius >= 0.3:            # a big soft "glow" light (chandeliers): the emissive fixture reflects, not this sphere
+        ob.visible_glossy = False
     col.objects.link(ob)
     return ob
 
@@ -1413,7 +1447,7 @@ def build_lobby(col, lights):
     wall(col, -24, -2, 2, -2, z, h, mat="travertine_podium", name="WALL_lobby_north")
     wall(col, 2, -16, 2, -2, z, h, doors=[(-6.0, -4.0)], mat="walnut_millwork", name="WALL_lobby_east")
     p = Piece("DECOR_lobby_travertine_wall")
-    p.bb("travertine_podium", -9.5, -2.4, z, -2.5, -2.06, z + h)
+    p.bb("travertine_veincut", -9.5, -2.4, z, -2.5, -2.06, z + h)
     p.build(col)
     p = Piece("FURN_concierge_desk")
     p.bb("walnut_millwork", -7.8, -5.2, z, -4.2, -4.4, z + 1.05)
@@ -1447,9 +1481,47 @@ def build_lobby(col, lights):
     lounge_chair(col, (-4.4, -9.3, z), math.pi / 2 + 0.3, ottoman=False)   # facing +x, toed in
     lounge_chair(col, (-4.4, -11.1, z), math.pi / 2 - 0.3, ottoman=False)
     block_table(col, (-2.6, -10.2, z), math.pi / 2, 1.3, 0.75, 0.36)
-    olive_tree(col, (-1.2, -5.6, z), 3.6, 0.7)
-    olive_tree(col, (-19.5, -5.0, z), 3.2, 0.6)
-    area_light(lights, "L_lobby", (-11, -9, z + h - 0.5), (18, 9), 1400)
+    olive_tree(col, (-1.2, -5.6, z), 4.2, 0.7)
+    olive_tree(col, (-19.5, -5.0, z), 3.8, 0.6)
+    # ---- AMN-01 dressing (reference_images/amenities/AMN-01.jpg): the room read empty
+    # fluted walnut wainscot on the east wall (vertical slats to 2.7 m, brass cap), door opening kept clear
+    p = Piece("DECOR_lobby_fluted_walnut")
+    y = -15.8
+    while y < -2.2:
+        if not (-6.05 < y < -3.95):
+            p.bb("walnut_millwork", 1.86, y, z, 1.93, y + 0.05, z + 2.7)
+        y += 0.09
+    p.bb("brushed_brass", 1.84, -15.8, z + 2.7, 1.94, -6.05, z + 2.72)
+    p.bb("brushed_brass", 1.84, -3.95, z + 2.7, 1.94, -2.2, z + 2.72)
+    p.build(col)
+    # book-matched travertine feature: bronze reveals either side, warm light grazing down it from the ceiling
+    p = Piece("DECOR_lobby_feature_reveals")
+    for x in (-9.56, -2.5):
+        p.bb("dark_bronze_metal", x, -2.42, z, x + 0.06, -2.06, z + h)
+    p.build(col)
+    area_light(lights, "L_lobby_feature_graze", (-6.0, -2.75, z + h - 0.25), (6.8, 0.25), 220)
+    # west seating group: curved sofa, two cognac chairs, travertine drum table on a wool rug, floor lamp
+    rug(col, (-15.6, -9.4, z), 4.4, 3.6, mat="jute_rug")
+    sofa_curved(col, (-17.6, -9.4, z), math.pi / 2)              # back to the west, facing the room
+    lounge_chair(col, (-13.6, -8.5, z), -math.pi / 2 - 0.3, ottoman=False)
+    lounge_chair(col, (-13.6, -10.3, z), -math.pi / 2 + 0.3, ottoman=False)
+    coffee_table_round(col, (-15.6, -9.4, z), 0.6, 0.38)
+    p = Piece("DECOR_lobby_table_styling")
+    book_stack(p, -15.35, -9.25, z + 0.38, 3, 0.3, 0.22)
+    bowl(p, -15.9, -9.6, z + 0.38, 0.16)
+    p.build(col)
+    floor_lamp(col, (-18.6, -7.4, z))
+    # console on the north wall (left of the feature) with ceramics, a bowl and a large abstract above
+    credenza(col, (-15.5, -2.08, z), 0, 2.6, top="travertine_furniture", name="FURN_lobby_console")
+    abstract_art(col, (-15.5, -2.08, z + 2.35), 0, 2.4, 1.6, name="DECOR_lobby_art")
+    # olive trees in big stone planters (real models when downloaded)
+    olive_tree(col, (-21.6, -13.4, z), 4.0, 0.6)
+    olive_tree(col, (-10.8, -3.2, z), 3.4, 0.55)
+    # benches by the entrance glass
+    bench(col, (-12.5, -14.6, z), 0, 1.8)
+    bench(col, (-3.5, -14.6, z), 0, 1.8)
+    area_light(lights, "L_lobby_west", (-15.6, -9.4, z + h - 0.6), (5, 4), 90)
+    area_light(lights, "L_lobby", (-11, -9, z + h - 0.5), (18, 9), 160)    # 1400 x FILL washed the room out; the sun through the glass carries it
     point_light(lights, "L_lobby_chandelier", (-6, -7.2, z + 3.6), 250, 1.0)
 
 

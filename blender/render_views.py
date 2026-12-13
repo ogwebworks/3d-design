@@ -112,7 +112,7 @@ def set_exposure(ev):
 # reference view UA-01, which was tuned by eye against its Gemini image. Rooms with less daylight (bedrooms, gym)
 # then come out as bright as the living room instead of dim. --no-autoexpose turns it off.
 AE_TARGET = 0.20      # scene-linear room luminance x 2^exposure; measured on UA-01 (0.22) after tuning it by eye
-AE_LIMIT = (3.0, 1.75)   # at most this many stops darker / brighter than the camera's own exposure
+AE_LIMIT = (4.5, 1.75)   # at most this many stops darker / brighter than the camera's own exposure
 
 
 def _meter(sc):

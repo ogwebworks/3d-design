@@ -103,6 +103,7 @@ TM_LIBRARY = {   # material key -> what to drag on in Twinmotion (Library > Mate
     "warm_plaster_walls": "Plaster > smooth plaster / limewash, warm white #E4DDD2",
     "oatmeal_boucle": "Fabric > boucle / wool, oatmeal",
     "oatmeal_linen": "Fabric > linen, oatmeal",
+    "travertine_veincut": "Stone > travertine (vein-cut, honed)",
     "sheer_linen": "Fabric > sheer curtain (translucent)",
     "jute_rug": "Fabric > jute / sisal rug",
     "cognac_leather": "Leather > aniline leather, cognac",

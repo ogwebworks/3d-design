@@ -65,6 +65,8 @@ FURNITURE = {
     "lounge_chair": "modern_arm_chair_01",            # oak frame, leather cushions (recoloured cognac)
     "lounge_chair_ottoman": "mid_century_lounge_chair",  # UA-07 den reading chair
     "pendant_globe": "modern_ceiling_lamp_01",        # UB-02 opal globe pendants
+    "decor_vase": "ceramic_vase_01",                  # white bottle vase (islands, consoles, sideboards)
+    "decor_bowl": "carved_wooden_plate",              # carved wooden bowl (coffee tables, dining, shelves)
 }
 
 # sky-only HDRIs ("puresky": no ground) become the visible sky with real clouds; sunset ones match the golden hour
