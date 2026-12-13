@@ -52,7 +52,14 @@ def _import(path):
         for ob in dst.objects:
             if ob is not None:
                 bpy.context.scene.collection.objects.link(ob)
-    return [o for o in bpy.data.objects if o not in before]
+    new = [o for o in bpy.data.objects if o not in before]
+    keep = []
+    for o in new:                    # a model file saved from a default scene also holds its camera and light:
+        if o.type in ("CAMERA", "LIGHT", "LIGHT_PROBE", "SPEAKER"):   # they must not be copied into every unit
+            bpy.data.objects.remove(o, do_unlink=True)
+        else:
+            keep.append(o)
+    return keep
 
 
 def _model_collection(kind, path, idx):

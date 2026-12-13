@@ -114,9 +114,13 @@ not suit the Meridian.
 | `treadmill`, `spin_bike`, `power_rack`, `weight_bench`, `cable_machine`, `dumbbell_rack` | gym | "treadmill", "spin bike", "power rack" |
 
 **BlenderKit route (fastest):**
-1. Install the BlenderKit add-on (free account).
-2. Search a model, drop it into an empty scene, and turn it to face -Y.
-3. Use *File > Save As* to save it as `assets/models/furniture/<kind>/<name>.blend`.
+1. Install the BlenderKit add-on and log in (free account).
+2. *File > New > General*. The default cube, camera and light can stay: the importer ignores cameras and lights. Delete the cube.
+3. In the BlenderKit search bar choose *Models*, type the search from the table, tick *Free only*, and drag the model onto the centre of the grid.
+4. Press numpad **1** (Front view). You must be looking at the model's **front**. If you see its back or side, press `R` `Z` `180` (or `90`) and Enter. Then press `Ctrl+A` > *All Transforms*.
+5. *File > External Data > Pack Resources*. This keeps the textures inside the file; BlenderKit otherwise links them from its cache.
+6. Use *File > Save As* to save it as `assets/models/furniture/<kind>/<name>.blend` (create the folder).
+7. Repeat for the other kinds, then rebuild. Only one model per folder is used (the first by name).
 
 Check each model's licence. BlenderKit free and Royalty Free are fine for marketing renders; Sketchfab CC-BY needs
 a credit line.
