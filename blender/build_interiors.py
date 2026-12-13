@@ -121,6 +121,28 @@ class Piece:
                 self.bm.faces.new((a, b, cc, d))
         self._tag([f for f in self.bm.faces if f not in before], mat)
 
+    def pleat(self, mat, x0, y0, x1, y1, z0, h, period=0.13, depth=0.07, rows=8):
+        """Hanging fabric between two points: a sheet with sine folds (period m, depth m), the hem flaring a little."""
+        before = set(self.bm.faces)
+        L = math.hypot(x1 - x0, y1 - y0)
+        ux, uy = (x1 - x0) / L, (y1 - y0) / L
+        nx, ny = -uy, ux
+        cols = max(8, int(L / period * 10))
+        grid = []
+        for j in range(rows + 1):
+            t = j / rows                                    # 0 = hem, 1 = top
+            amp = depth * (1.0 + 0.35 * (1 - t) ** 2)       # folds open up a little towards the floor
+            row = []
+            for i in range(cols + 1):
+                d = L * i / cols
+                o = amp * math.sin(2 * math.pi * d / period)
+                row.append(self.bm.verts.new((x0 + ux * d + nx * o, y0 + uy * d + ny * o, z0 + 0.012 + t * (h - 0.012))))
+            grid.append(row)
+        for j in range(rows):
+            for i in range(cols):
+                self.bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+        self._tag([f for f in self.bm.faces if f not in before], mat)
+
     def build(self, collection, loc=(0, 0, 0), rot_z=0.0, bevel=0.0, smooth=False):
         me = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(me)
@@ -351,27 +373,27 @@ def art(col, loc, rot, w=1.2, h=1.0, palette=("terracotta_linen", "oatmeal_linen
     return p.build(col, loc, rot)
 
 
-def curtains(col, x0, y0, x1, y1, z0, h, name="DECOR_sheers", stack=0.7):
-    """Ceiling-pocket oatmeal linen sheers, OPEN: gathered in soft folds into a stack at each end of the
-    window line (as in UA-01/UA-03), with the ceiling track running the full length."""
+def curtains(col, x0, y0, x1, y1, z0, h, name="DECOR_sheers", stack=1.1):
+    """Ceiling-track oatmeal linen sheers, OPEN: floor-to-ceiling pleated panels gathered at each end of the window
+    line (as in the Gemini UA-01 / UA-03 / UA-08 images), plus the bronze ceiling track over the full length.
+    The fabric is a real folded sheet with a translucent sheer material (light glows through it)."""
     p = Piece(name)
     L = math.hypot(x1 - x0, y1 - y0)
     ux, uy = (x1 - x0) / L, (y1 - y0) / L
-    along_x = abs(x1 - x0) > abs(y1 - y0)
-    st = min(stack, L * 0.25)
-    for s0 in (0.0, L - st):                                   # two gathered stacks
-        n = max(3, int(st / 0.07))
-        for i in range(n):
-            d = s0 + (i + 0.5) * st / n
-            off = 0.06 * math.sin(i * 2.1)
-            x, y = x0 + ux * d, y0 + uy * d
-            if along_x:
-                p.box("sheer_linen", (x, y + off, z0 + h / 2), (st / n * 1.4, 0.02, h))
-            else:
-                p.box("sheer_linen", (x + off, y, z0 + h / 2), (0.02, st / n * 1.4, h))
+    nx, ny = -uy, ux                                           # move the line 0.12 m into the room (towards the
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2                      # plate centre) so the folds clear the glass
+    if nx * -cx + ny * -cy < 0:
+        nx, ny = -nx, -ny
+    x0, y0, x1, y1 = x0 + nx * 0.12, y0 + ny * 0.12, x1 + nx * 0.12, y1 + ny * 0.12
+    st = min(stack, L * 0.3)
+    for s0 in (0.0, L - st):                                   # two gathered panels
+        p.pleat("sheer_linen", x0 + ux * s0, y0 + uy * s0, x0 + ux * (s0 + st), y0 + uy * (s0 + st), z0, h - 0.02)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    p.box("dark_bronze_metal", (cx, cy, z0 + h + 0.02), (L if along_x else 0.05, 0.05 if along_x else L, 0.03))
-    return p.build(col)
+    along_x = abs(x1 - x0) > abs(y1 - y0)
+    p.box("dark_bronze_metal", (cx, cy, z0 + h + 0.0), (L if along_x else 0.04, 0.04 if along_x else L, 0.025))
+    ob = p.build(col, smooth=True)
+    ob.visible_shadow = True
+    return ob
 
 
 # --- styling pieces matched to the AI-finished gallery images (gallery/*.jpg, docs/07)

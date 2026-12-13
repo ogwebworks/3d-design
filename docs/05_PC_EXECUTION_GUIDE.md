@@ -297,7 +297,7 @@ Custom domain: buy one (e.g. themeridianwilshire.com, after checking it's not so
 | 360° view says "No panorama yet" | Render it: `render_views.py -- panos --only <id>` |
 | Fireflies or noise | More samples, turn caustics off (already off), clamp indirect to 10, keep OptiX denoise on |
 | glb too big | Run `gltf-transform dedup` then `draco` (§8.1); with scanned textures add `gltf-transform resize --width 1024 --height 1024` |
-| Interiors too dark | Interior cameras carry an `exposure` property (+1.3 EV) that `render_views.py` applies. In the viewport, set *Color Management → Exposure* to 1.3 |
+| Interiors too dark / too bright | `render_views.py` meters every interior view with a tiny test render and sets its exposure so the room matches UA-01, which was tuned by eye against its Gemini image (log line `[exposure] ...`). Turn it off with `--no-autoexpose`. In the viewport, set *Color Management → Exposure* to about 2 and *Look* to *AgX - Base Contrast* |
 | Backdrop looks darker than the sky | Select `BG_cyclorama`, material `M_cyclorama`, raise Emission Strength (1.0 → 1.5) |
 | Website models are white | Re-export with the current `export_web.py` (it flattens procedural materials to palette colours) |
 

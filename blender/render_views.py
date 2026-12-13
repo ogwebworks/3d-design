@@ -107,6 +107,49 @@ def set_exposure(ev):
     bpy.context.scene.view_settings.exposure = ev
 
 
+# Auto-exposure for interiors: a tiny, fast test render of the view is metered (scene-linear, the brightest 15 % - the
+# windows - and the darkest 10 % ignored) and the exposure set so the room lands at the same brightness as the
+# reference view UA-01, which was tuned by eye against its Gemini image. Rooms with less daylight (bedrooms, gym)
+# then come out as bright as the living room instead of dim. --no-autoexpose turns it off.
+AE_TARGET = 0.20      # scene-linear room luminance x 2^exposure; measured on UA-01 (0.22) after tuning it by eye
+AE_LIMIT = (3.0, 1.75)   # at most this many stops darker / brighter than the camera's own exposure
+
+
+def _meter(sc):
+    import array
+    import tempfile
+    keep = (sc.render.resolution_percentage, sc.cycles.samples, sc.render.filepath,
+            sc.render.image_settings.file_format, sc.render.image_settings.color_depth)
+    tmp = os.path.join(tempfile.gettempdir(), "meridian_meter.exr")
+    sc.render.resolution_percentage = 8
+    sc.cycles.samples = 16
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "32"
+    sc.render.filepath = tmp
+    bpy.ops.render.render(write_still=True)
+    (sc.render.resolution_percentage, sc.cycles.samples, sc.render.filepath,
+     sc.render.image_settings.file_format, sc.render.image_settings.color_depth) = keep
+    img = bpy.data.images.load(tmp, check_existing=False)
+    px = array.array("f", [0.0]) * (img.size[0] * img.size[1] * 4)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    lum = sorted(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2] for i in range(0, len(px), 4))
+    mid = lum[int(len(lum) * 0.10):int(len(lum) * 0.85)] or lum
+    return math.exp(sum(math.log(max(v, 1e-5)) for v in mid) / len(mid))
+
+
+def auto_exposure(sc, cam, ev):
+    if "--no-autoexpose" in argv or not cam.get("look"):     # only interior cameras carry a "look"
+        return ev
+    m = _meter(sc)
+    target = AE_TARGET or float(cam.get("ae_target", 0)) or 0.0
+    if not target:
+        return ev
+    new = max(ev - AE_LIMIT[0], min(ev + AE_LIMIT[1], math.log2(target / m)))
+    print(f"[exposure] {cam.name}: room luminance {m:.4f} -> exposure {new:+.2f} (camera default {ev:+.2f})")
+    return new
+
+
 def compare_sheet(render_png, cam):
     """render | reference side by side, for checking the match."""
     rel = cam.get("reference_image")
@@ -148,7 +191,7 @@ def render_stills(prefix="CAM_"):
         if cam is None:
             continue
         sc.camera = cam
-        set_exposure(base_ev + float(cam.get("exposure", 0.0)))
+        set_exposure(auto_exposure(sc, cam, base_ev + float(cam.get("exposure", 0.0))))
         try:
             sc.view_settings.look = cam.get("look", base_look)
         except TypeError:

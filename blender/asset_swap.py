@@ -217,6 +217,8 @@ FURN_MATERIALS = {
     "olive_pot": {"pot": "terracotta_pot"},                         # BlenderKit "Ficus tree": grey pot -> terracotta
     "dining_chair_cane": {"mat_50009": "walnut_millwork"},          # black-stained frame -> walnut (Gemini UA-01)
     "sofa_curved": {"material.001": "oatmeal_boucle"},              # stark white -> oatmeal boucle
+    "bed": {"black blanket": "bedding_ivory", "black pillow": "oatmeal_linen",   # Floss bed: black bedding and
+            "fabric 134": "oatmeal_linen"},                                     # grey frame -> ivory / oatmeal (UA-03)
     "pendant_globe": {"glass": "lamp_shade_glow", "globe": "lamp_shade_glow"},
 }
 

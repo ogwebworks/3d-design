@@ -286,6 +286,26 @@ def m_fabric(nb, col, loop_scale=380, strength=0.35, sheen=0.6):
     setv(nb.bsdf, ["Sheen Weight", "Sheen"], sheen)
 
 
+def m_sheer(nb, col, translucency=0.55, alpha=0.82):
+    """Sheer linen curtains: diffuse fabric mixed with a Translucent BSDF (daylight glows through the folds) and a
+    little transparency, so the city shows faintly through, as in the Gemini interiors."""
+    base(nb, col, 0.9)
+    setv(nb.bsdf, ["Sheen Weight", "Sheen"], 0.5)
+    setv(nb.bsdf, "Alpha", alpha)
+    tl = nb.node("ShaderNodeBsdfTranslucent")
+    tl.inputs["Color"].default_value = rgba(mix_hex(col, "#FFE7C2", 0.25))
+    mix = nb.node("ShaderNodeMixShader")
+    mix.inputs["Fac"].default_value = translucency
+    nb.link(nb.bsdf.outputs[0], mix.inputs[1])
+    nb.link(tl.outputs[0], mix.inputs[2])
+    nb.link(mix.outputs[0], nb.out.inputs["Surface"])
+    nb.m.diffuse_color = rgba(col, alpha)
+    try:
+        nb.m.blend_method = "BLEND"          # EEVEE / viewport; Cycles reads Alpha directly
+    except (AttributeError, TypeError):
+        pass
+
+
 def m_leather(nb, col="#8A4A22"):
     base(nb, col, 0.45)
     n = nb.node("ShaderNodeTexNoise")
@@ -374,7 +394,7 @@ def recipes(pal):
         "ceiling_white": (base, ("#EEEAE3", 0.85)),
         "oatmeal_boucle": (m_fabric, (P("oatmeal_boucle", "#D9CFC0"), 420, 0.5)),
         "oatmeal_linen": (m_fabric, (P("oatmeal_linen", "#D2C6B5"), 900, 0.2)),
-        "sheer_linen": (m_fabric, ("#EFE8DC", 900, 0.1)),
+        "sheer_linen": (m_sheer, ("#F1EADF",)),
         "bedding_ivory": (m_fabric, ("#ECE6DC", 700, 0.15)),
         "terracotta_linen": (m_fabric, ("#B7714F", 700, 0.15)),
         "olive_velvet": (m_fabric, (P("olive_velvet", "#5B5E3A"), 1200, 0.1, 1.0)),
