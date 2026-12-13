@@ -31,7 +31,8 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 MODEL_DIR = os.path.join(ROOT, "assets", "models")
-KINDS = {"palm": ("palm_trunks", "palm_fronds", "palm_skirts"), "olive": ("olive_trunks", "olive_crowns")}
+KINDS = {"palm": ("palm_trunks", "palm_fronds", "palm_skirts"), "olive": ("olive_trunks", "olive_crowns"),
+         "street_tree": ()}   # street trees near the tower: build_background.py leaves them out when a model exists
 EXTS = (".glb", ".gltf", ".fbx", ".obj", ".blend")
 
 
@@ -83,7 +84,7 @@ def _model_collection(kind, path, idx):
 
 def swap(kinds=None):
     sc = bpy.context.scene
-    points = json.loads(sc.get("veg_points", "[]"))
+    points = json.loads(sc.get("veg_points", "[]")) + json.loads(sc.get("street_tree_points", "[]"))
     if not points:
         print("[asset_swap] no recorded plant positions (build with build_tower.py first)")
         return 0

@@ -26,6 +26,9 @@ import random
 import sys
 from mathutils import Matrix, Vector  # noqa: F401
 
+import json
+
+NEAR_TREES = 600.0        # m from the tower: street trees this close use the real model when one is downloaded
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CYCLO_IMG = os.path.join(ROOT, "assets", "backdrop", "la_cyclorama.png")
@@ -298,6 +301,17 @@ def build_city_carpet(col, m_blocks, m_trees, m_roads, m_trunks, seed=90048, r_m
     bm = bmesh.new()
     tint = bm.faces.layers.float.new("tint")
     bm_t, bm_tr, bm_r = bmesh.new(), bmesh.new(), bmesh.new()
+    # real street-tree model downloaded (assets/models/street_tree/)? Then trees within NEAR_TREES m become points
+    # that asset_swap.py fills with instances of it; farther ones stay cheap procedural blobs.
+    use_model = bool(glob.glob(os.path.join(ROOT, "assets", "models", "street_tree", "**", "*.*"), recursive=True))
+    street_pts = []
+
+    def tree(x, y, h, d, trunk=False):
+        if use_model and d < NEAR_TREES:
+            street_pts.append(("street_tree", "BACKGROUND", round(x, 2), round(y, 2), 0.0, round(h, 2)))
+            return
+        veg_lib.broadleaf(bm_t, x, y, 0, h, rnd, bm_trunk=bm_tr if (trunk and d < 600) else None,
+                          detail=2 if d < 700 else 1)
     block_x, block_y, street = 110.0, 80.0, 16.0
     n_x, n_y = int(r_max / block_x) + 1, int(r_max / block_y) + 1
     count = 0
@@ -360,7 +374,7 @@ def build_city_carpet(col, m_blocks, m_trees, m_roads, m_trunks, seed=90048, r_m
                 for _ in range(16):
                     x, y = cx + rnd.uniform(-bw / 2, bw / 2), cy + rnd.uniform(-bd / 2, bd / 2)
                     if not blocked(x, y, 10):
-                        veg_lib.broadleaf(bm_t, x, y, 0, rnd.uniform(8, 14), rnd, detail=2 if d < 700 else 1)
+                        tree(x, y, rnd.uniform(8, 14), d)
                 continue
             lots_x, lots_y = rnd.choice((3, 4, 5)), 2
             lw, ld = bw / lots_x, bd / lots_y
@@ -391,15 +405,17 @@ def build_city_carpet(col, m_blocks, m_trees, m_roads, m_trunks, seed=90048, r_m
                                 sx * 0.3, sy * 0.3, rnd.uniform(1.5, 3.5), 0.5)
                     count += 1
                     if h < 12 and rnd.random() < 0.55:    # garden tree
-                        veg_lib.broadleaf(bm_t, lx + sx / 2 + 2, ly + rnd.uniform(-ld, ld) * 0.3, 0,
-                                          rnd.uniform(6, 11), rnd, detail=2 if d < 700 else 1)
+                        tree(lx + sx / 2 + 2, ly + rnd.uniform(-ld, ld) * 0.3, rnd.uniform(6, 11), d)
             for k in range(int(bw / 15)):                 # street trees
                 for yy in (by0 - 2.8, by0 + bd + 2.8):
                     x = bx0 + 7 + k * 15
                     if rnd.random() < 0.65 and not blocked(x, yy, 9):
-                        veg_lib.broadleaf(bm_t, x, yy, 0, rnd.uniform(7, 11), rnd,
-                                          bm_trunk=bm_tr if d < 600 else None, detail=2 if d < 700 else 1)
+                        tree(x, yy, rnd.uniform(7, 11), d, trunk=True)
 
+    if street_pts:
+        sc = bpy.context.scene
+        sc["street_tree_points"] = json.dumps(street_pts)
+        print(f"[background] {len(street_pts)} near trees left for the real street-tree model")
     objs = []
     for name, b, m in (("BG_city_blocks", bm, m_blocks), ("BG_city_trees", bm_t, m_trees),
                        ("BG_city_trunks", bm_tr, m_trunks), ("BG_city_roads", bm_r, m_roads)):

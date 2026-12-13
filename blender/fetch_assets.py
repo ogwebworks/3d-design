@@ -54,6 +54,9 @@ WANTED = {
 }
 # real plant models -> assets/models/<kind>/ (asset_swap.py instances them at every planned position)
 WANTED_MODELS = {"palm": ["palm", "fan palm", "washingtonia"], "olive": ["olive", "olive tree"]}
+# hand-checked Poly Haven models (preview renders): the "island trees" are gnarled, grey-green olive-type trees;
+# the jacaranda is one of LA's commonest street trees. Poly Haven has no palm: get one from Fab (docs/04).
+PREFERRED_MODELS = {"olive": ["island_tree_01", "island_tree_02"], "street_tree": ["jacaranda_tree"]}
 MODELS = os.path.join(ROOT, "assets", "models")
 # real furniture -> assets/models/furniture/<kind>/ (asset_swap.py replaces every placeholder tagged with that kind).
 # Poly Haven's free furniture is mostly antique/rustic; only these match the Meridian's warm-modern look. For the
@@ -199,7 +202,17 @@ def main(argv):
         credits.append(f"- `{key}`: Poly Haven **{tidx[aid].get('name')}** (CC0) https://polyhaven.com/a/{aid}")
     if not only:
         midx = index("models")
+        for kind, ids in PREFERRED_MODELS.items():
+            if forced.get(kind):
+                continue
+            for mid in ids:
+                print(f"  model {kind:11s} -> {mid}  ({midx.get(mid, {}).get('name', mid)})")
+                if not listing and fetch_model(kind, mid, res):
+                    credits.append(f"- model `{kind}`: Poly Haven **{midx.get(mid, {}).get('name', mid)}** (CC0) "
+                                   f"https://polyhaven.com/a/{mid}")
         for kind, words in WANTED_MODELS.items():
+            if kind in PREFERRED_MODELS and not forced.get(kind):
+                continue
             mid = forced.get(kind) or best(midx, words)
             if not mid:
                 print(f"  model {kind:6s} -> no free match on Poly Haven. Download one from Fab (Megascans/Megaplants),"
