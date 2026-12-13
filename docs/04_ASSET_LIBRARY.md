@@ -145,6 +145,13 @@ not suit the Meridian.
 Check each model's licence. BlenderKit free and Royalty Free are fine for marketing renders; Sketchfab CC-BY needs
 a credit line.
 
+**Polygon budget.** Scanned models can be enormous: Poly Haven's jacaranda tree is 3.9 M polygons, and the island
+trees are 1.1 to 1.6 M. With 1,366 street trees and the textures at full size, rendering used 8.6 GB of RAM and crashed on
+the P2000 workstation. `asset_swap.py` now reduces any model above its budget with a Decimate (collapse). The budgets are
+350 k for palms and olives, 300 k for street trees and 150 k for furniture. This happens once and the result is cached in
+`assets/models/_lod/`; later builds load the cache. To keep full detail, set the environment variable
+`MERIDIAN_POLY_BUDGET=0`. At render time, `render_views.py` also caps textures at 2048 px (`--texlimit`).
+
 ## 4. Real-world LA data
 
 | Data | Licence | Use |

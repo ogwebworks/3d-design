@@ -19,6 +19,7 @@ Run against the .blend produced by build_all.py (blender/out/meridian_detailed.b
 Extra flags:
     --samples N      Cycles samples (default 256 stills, 512 panos, 128 anim)
     --pct N          resolution percentage (default 100)
+    --texlimit N     largest texture size at render time: 512/1024/2048/4096/8192/OFF (default 2048, 1024 at --pct 50)
     --only id1,id2   restrict panos/stills to these ids
     --cpu            force CPU rendering
 """
@@ -54,6 +55,18 @@ def setup_cycles(samples):
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.render.resolution_percentage = PCT
+    # Memory: textures are the biggest user (2.7 GB at full size). Cycles shrinks any texture above this limit at
+    # render time; 2048 is invisible at 4K for room-scale surfaces, 1024 for half-size drafts. --texlimit 4096/OFF
+    # for hero close-ups on a machine with plenty of RAM/VRAM. Tiled rendering keeps the 4K frame buffers small.
+    tl = str(flag("--texlimit", "1024" if PCT <= 50 else "2048"))
+    sc.cycles.texture_limit_render = "OFF" if tl.upper() == "OFF" else tl
+    sc.render.use_simplify = sc.cycles.texture_limit_render != "OFF"   # the limit only works with Simplify on
+    sc.render.simplify_subdivision_render = 6                         # (its other render settings left at "full")
+    sc.render.simplify_child_particles_render = 1.0
+    sc.cycles.use_auto_tile = True
+    sc.cycles.tile_size = 1024
+    sc.render.use_persistent_data = False
+    print(f"[render] texture limit {sc.cycles.texture_limit_render}, tiles {sc.cycles.tile_size}px")
     if "--cpu" in argv:
         sc.cycles.device = "CPU"
         return

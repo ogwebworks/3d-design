@@ -9,6 +9,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1 -Views stills  # exteriors instead of interiors
 #   ... -Only UA-01,UA-03                                                    # just these cameras
 #   ... -NoRender                                                            # stop after the build
+#   ... -TexLimit 1024                                                       # less memory (default 2048, 1024 with -Quick)
 #
 # BlenderKit picks: renders\blenderkit\picks.html shows the candidates, renders\blenderkit\picks.txt holds the
 # choice per kind (edit the numbers, 0 = keep the placeholder). Re-running only downloads what changed.
@@ -19,6 +20,7 @@ param(
     [switch]$NoRender,
     [string]$Views = "refs",
     [string]$Only = "",
+    [string]$TexLimit = "",
     [string]$Blender = "D:\New Folder\blender.exe"
 )
 $ErrorActionPreference = "Stop"
@@ -64,6 +66,13 @@ if ($Quick) {
     if (-not $Only) { $Only = "UA-01" }
 }
 if ($Only) { $bargs += @("--only", $Only) }
+if ($TexLimit) { $bargs += @("--texlimit", $TexLimit) }
 & $Blender @bargs
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "`nThe render stopped. 'Calloc returns null' / EXCEPTION_ACCESS_VIOLATION means Blender ran out of memory:" -ForegroundColor Yellow
+    Write-Host "  - close other programs (browsers, Twinmotion) and run again with -TexLimit 1024" -ForegroundColor Yellow
+    Write-Host "  - Windows: Settings > System > About > Advanced system settings > Performance > Advanced > Virtual memory:" -ForegroundColor Yellow
+    Write-Host "    let Windows manage the page file (or set 16384-32768 MB) on a drive with free space" -ForegroundColor Yellow
+}
 Check "render_views.py"
 Write-Host "`nDone. Images are in renders\$Views\" -ForegroundColor Green

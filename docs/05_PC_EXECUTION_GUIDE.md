@@ -290,6 +290,7 @@ Custom domain: buy one (e.g. themeridianwilshire.com, after checking it's not so
 | `blender` not recognised | Add the Blender folder to PATH (Phase 1 step 1) or use the full path in quotes |
 | Render is black or very dark | View transform must be **AgX**. Check that the Sun lamp is enabled and the sky strength is above 0 |
 | "Out of GPU memory" | Lower texture sizes, use *Simplify → Texture Limit*, render panos at `--pct 50`, or switch to CPU (`--cpu`) |
+| Render crashes with `Calloc returns null` / `EXCEPTION_ACCESS_VIOLATION` | Out of RAM. Pull the latest version: it simplifies heavy scanned models (the jacaranda was 3.9 M polygons) once, caches them in `assets/models/_lod/`, and renders with a 2048 px texture limit. Before the fix, the scene used 8.6 GB to render; it now uses 3.9 GB. Still crashing: close other programs, add `-TexLimit 1024`, and let Windows manage the page file (Advanced system settings → Performance → Virtual memory) |
 | Glass looks white or opaque | Check that interior walls aren't on the facade line. The glass material must have Transmission 1 (the script sets it) |
 | Website shows "massing from building_meta.json" | `web/models/meridian.glb` is missing. Run `export_web.py` |
 | Website blank when double-clicking index.html | Run `python -m http.server` in `web/` (browsers block file:// loads) |

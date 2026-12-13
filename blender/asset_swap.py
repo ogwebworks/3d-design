@@ -16,7 +16,8 @@ Where to get them for free (see docs/04_ASSET_LIBRARY.md for licences):
 
 build_all.py runs this after building. Each recorded plant position (build_tower.VEG_POINTS) gets a
 collection instance of the model, scaled to the planned height and randomly rotated, and the procedural
-stand-ins of that kind are removed. Instances cost almost no memory, so a 1 M-polygon scanned palm is fine.
+stand-ins of that kind are removed. Instances cost almost no memory, but the model itself must fit in RAM/VRAM:
+models above POLY_BUDGET are simplified once and cached in assets/models/_lod/ (see _import_budgeted).
 
 Run alone on a built file:   blender -b blender/out/meridian_detailed.blend -P blender/asset_swap.py
 """
@@ -62,10 +63,60 @@ def _import(path):
     return keep
 
 
+# Polygon budget per model. Scanned models can be huge (Poly Haven's jacaranda is 3.9 M polygons, its island trees
+# 1-1.6 M), which costs gigabytes of RAM/VRAM at render time and crashed an 8-16 GB PC ("Calloc returns null").
+# Heavier models are reduced with a Decimate (collapse) once; the result is cached in assets/models/_lod/ so later
+# builds load it directly. Set MERIDIAN_POLY_BUDGET=0 to keep full detail.
+POLY_BUDGET = {"palm": 350_000, "olive": 350_000, "street_tree": 300_000}
+FURN_POLY_BUDGET = 150_000
+LOD_DIR = os.path.join(MODEL_DIR, "_lod")
+
+
+def _faces(objs):
+    return sum(len(o.data.polygons) for o in objs if o.type == "MESH")
+
+
+def _import_budgeted(path, budget):
+    """_import, but with the model reduced to at most `budget` polygons (cached)."""
+    if os.environ.get("MERIDIAN_POLY_BUDGET") == "0" or not budget:
+        return _import(path)
+    st = os.stat(path)
+    rel = os.path.relpath(path, MODEL_DIR).replace(os.sep, "__")
+    cache = os.path.join(LOD_DIR, f"{os.path.splitext(rel)[0]}__{budget}__{int(st.st_mtime)}_{st.st_size}.blend")
+    if os.path.isfile(cache):
+        return _import(cache)
+    new = _import(path)
+    meshes = [o for o in new if o.type == "MESH"]
+    total = _faces(meshes)
+    if total <= budget:
+        return new
+    ratio = budget / total
+    print(f"[asset_swap] simplifying {os.path.basename(path)}: {total:,} -> ~{budget:,} polygons "
+          f"(one-off, cached in assets/models/_lod)")
+    seen = set()
+    for o in meshes:
+        if o.data.name in seen or len(o.data.polygons) < 2000:
+            continue
+        seen.add(o.data.name)
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        m = o.modifiers.new("lod", "DECIMATE")
+        m.ratio = ratio
+        m.use_collapse_triangulate = False
+        with bpy.context.temp_override(object=o, active_object=o):
+            bpy.ops.object.modifier_apply(modifier=m.name)
+    print(f"[asset_swap]   now {_faces(meshes):,} polygons")
+    os.makedirs(LOD_DIR, exist_ok=True)
+    for old in glob.glob(os.path.join(LOD_DIR, f"{os.path.splitext(rel)[0]}__*.blend")):
+        os.remove(old)
+    bpy.data.libraries.write(cache, set(new), path_remap="ABSOLUTE", compress=True)
+    return new
+
+
 def _model_collection(kind, path, idx):
     """Import a model into its own (scene-excluded) collection, base centred on the origin. Returns
     (collection, height in model units)."""
-    new = _import(path)
+    new = _import_budgeted(path, POLY_BUDGET.get(kind, FURN_POLY_BUDGET))
     meshes = [o for o in new if o.type == "MESH"]
     if not meshes:
         for o in new:
