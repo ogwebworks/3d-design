@@ -103,3 +103,50 @@ Left: Blender render from the matching camera. Right: your reference image.
   buildings, and the sky has no clouds (EXT-01 has soft cirrus: add an HDRI with clouds via `fetch_assets.py
   --set hdri=<id>` or Blender's sky + a cloud plane).
 * The procedural trees and city are deliberately low-poly. For close-up hero shots, swap in scanned assets (doc 04, §Vegetation). The objects are named `*palm*` and `*olive*` so they can be found and instanced.
+
+## 9. Interiors matched to your AI-finished images (web/gallery/)
+
+The 15 images you finished in Gemini (now in `web/gallery/`) became the new interior target. The Blender model was
+changed to match their **furniture, finishes, styling and camera framing**. Where an image disagrees with the
+floor plan, the plan still wins (rows 9 to 14 below).
+
+![Gemini target vs Blender model 1](img/interiors_vs_gemini_1.jpg)
+![Gemini target vs Blender model 2](img/interiors_vs_gemini_2.jpg)
+
+**What changed in `blender/build_interiors.py`:**
+
+| Room | Now matches the image with |
+|---|---|
+| UA-01 great room | curved bouclé sofa, 2 cognac lounge chairs, travertine drum table, olive tree in a terracotta pot, walnut dining table with 6 cane chairs, paper-lantern pendant, fluted walnut sideboard and a large rust/ochre abstract |
+| UA-02 kitchen | frontal composition; tapered plaster hood in a gap in the upper cabinets, marble band, open oak shelves, waterfall island, 4 fluted bouclé stools, 3 linear brass pendants |
+| UA-03 primary bed | bed on the east wall (window on the right), full-height walnut wall with a channel-tufted linen headboard, brass strips, nightstand lamps, cognac bench, jute rug |
+| UA-04 primary bath | full-height Calacatta walk-in shower with niche and glass, floating walnut double vanity with **vertical** round back-lit mirrors, freestanding tub, teak stool |
+| UA-05 bedroom 2 | light-oak bed with terracotta linen, 2 × 2 gallery wall, rattan pendant, desk and cane chair at the glass |
+| UA-07 den | lit walnut library wall (lower cabinets, books, ceramics, LED shelves), cognac lounge chair with ottoman, travertine block, oak desk |
+| UA-08 balcony | olive tree in a large terracotta pot, agave, teak table with cane chairs; view framed past the sofa |
+| UB-01 / UB-02 | linen sofa, cognac chairs, round walnut dining table with cane chairs, rattan pendant, walnut library wall; walnut + white fridge wall, island with fluted stools, globe pendants |
+| AMN-03 gym | walnut slat ceiling with linear LED lines, travertine columns, power racks, dumbbell rack, cable machine, benches, treadmills and bikes facing the glass, rubber floor |
+| AMN-08 sky lounge | curved Calacatta bar that returns to the back counter, leather stools, back-lit onyx bottle wall, walnut-clad core, curved walnut canopy, travertine columns, cognac and olive tub-chair groups |
+| PH-01 penthouse | Calacatta fireplace pier with fire and lit walnut niches, curved sofa, grand piano, 10-seat cane dining table with a linen pendant, gallery wall with sideboard and art |
+
+**Bugs found and fixed while doing this:**
+* Shared walls between units were built twice (once per unit). The duplicate faces rendered as **black walls** on every typical floor. `build_tower.walls_rect` now merges shared edges.
+* The gym's slat ceiling was hidden inside the roof slab.
+* The UB-01 camera stood inside a closet and the PH-01 camera faced a wall.
+* The den bookshelf faced the wall.
+* Vanity mirrors were lying flat instead of standing upright.
+* Two vanities stuck out into the hall.
+* The range hood was a stack of boxes; it is now a smooth tapered hood.
+* Interior lighting is about 1.8× brighter (`FILL`), and interior cameras carry exposure +2.0, closer to the bright, even look of the gallery images.
+
+| # | Conflict (AI image vs plan) | Images | Resolution |
+|---|---|---|---|
+| 9 | UA-04 bath shows a corner window | UA-04 | Plan wins (interior bath): a softly glowing onyx panel stands where the window is |
+| 10 | UA-07 den shows a big window | UA-07 | The den is an inner room on the plan, so it has no window; the library wall and furniture match |
+| 11 | Gym shows full-height glass | AMN-03 | The podium has slot windows in all the exterior images (EXT-01/07); the slots are kept |
+| 12 | UB-01 shows a corner unit with glass on two sides | UB-01 | Unit B is a mid-facade unit with glass on one side; the furniture and styling match |
+| 13 | UA-01 and UA-08 show different window layouts for the same room | UA-01 vs UA-08 | Plan geometry used; the cameras look into the mirrored copy of the unit, which gives the image's left/right arrangement |
+| 14 | Room sizes and ceiling heights vary between images | all | The plan's room sizes and 2.9 m unit ceilings (3.4 m floor-to-floor) are kept; cameras use 14–20 mm lenses to approximate the framing |
+
+The views through the windows in these test renders show an empty horizon because the iteration builds skip the
+city. Your full build (`build_all.py`) includes the city carpet and the cyclorama.

@@ -206,14 +206,44 @@ def facade(B, lvl, z0, h, w, d, inset=0.15, fins=True, minor=True, sides="SNEW")
                 B.box(lvl, "fins", "champagne_aluminium", (out * (hx + depth / 2 - 0.05), t, z0 + h / 2), (depth, T["fin_width"], h))
 
 
-def walls_rect(B, lvl, z0, h, x0, y0, x1, y1, plate, t=0.2):
+def walls_rect(B, lvl, z0, h, x0, y0, x1, y1, plate, t=0.2, segs=None):
+    """Walls around one unit rectangle (skipping edges on the glass line). With `segs` (a dict), the edges are only
+    collected, and emit_walls() later merges the ones shared by neighbouring units: two coincident wall boxes give
+    coplanar faces, which Cycles renders as black patches."""
     hz = h - 0.3
     hx, hy = plate
     on = lambda v, lim: abs(abs(v) - lim) < 0.05
-    if not on(y0, hy): B.bb(lvl, "walls", "warm_plaster_walls", x0, y0 - t / 2, z0, x1, y0 + t / 2, z0 + hz)
-    if not on(y1, hy): B.bb(lvl, "walls", "warm_plaster_walls", x0, y1 - t / 2, z0, x1, y1 + t / 2, z0 + hz)
-    if not on(x0, hx): B.bb(lvl, "walls", "warm_plaster_walls", x0 - t / 2, y0, z0, x0 + t / 2, y1, z0 + hz)
-    if not on(x1, hx): B.bb(lvl, "walls", "warm_plaster_walls", x1 - t / 2, y0, z0, x1 + t / 2, y1, z0 + hz)
+    edges = []
+    if not on(y0, hy): edges.append(("y", y0, x0, x1))
+    if not on(y1, hy): edges.append(("y", y1, x0, x1))
+    if not on(x0, hx): edges.append(("x", x0, y0, y1))
+    if not on(x1, hx): edges.append(("x", x1, y0, y1))
+    for e in edges:
+        if segs is not None:
+            segs.setdefault((e[0], round(e[1], 3)), []).append((e[2], e[3]))
+        else:
+            _wall_seg(B, lvl, z0, hz, t, *e)
+
+
+def _wall_seg(B, lvl, z0, hz, t, axis, c, a, b):
+    if axis == "y":
+        B.bb(lvl, "walls", "warm_plaster_walls", a, c - t / 2, z0, b, c + t / 2, z0 + hz)
+    else:
+        B.bb(lvl, "walls", "warm_plaster_walls", c - t / 2, a, z0, c + t / 2, b, z0 + hz)
+
+
+def emit_walls(B, lvl, z0, h, segs, t=0.2):
+    """Emit the collected wall edges with overlapping intervals on the same line merged into one box."""
+    for (axis, c), iv in segs.items():
+        iv.sort()
+        cur = list(iv[0])
+        for a, b in iv[1:]:
+            if a <= cur[1] + 1e-3:
+                cur[1] = max(cur[1], b)
+            else:
+                _wall_seg(B, lvl, z0, h - 0.3, t, axis, c, *cur)
+                cur = [a, b]
+        _wall_seg(B, lvl, z0, h - 0.3, t, axis, c, *cur)
 
 
 def exposed_segments(blocks, bi, side):
@@ -430,11 +460,13 @@ def build_tower(B, rows, interiors, dusk):
                 ya, yb = sorted((sy * hy, sy * (hy + ctr["depth"])))
                 balcony(B, lvl, z0, -ctr["length"] / 2, ya, ctr["length"] / 2, yb, ("S" if sy < 0 else "N") + "WE")
             if interiors:
+                segs = {}
                 for k, rect in unit_layout_typical().items():
                     if k == "CORE":
                         B.bb(lvl, "core", "core_concrete", rect[0], rect[1], z0 + 0.15, rect[2], rect[3], z0 + h - 0.15)
                     else:
-                        walls_rect(B, lvl, z0 + 0.15, h, *rect, plate=(hx, hy))
+                        walls_rect(B, lvl, z0 + 0.15, h, *rect, plate=(hx, hy), segs=segs)
+                emit_walls(B, lvl, z0 + 0.15, h, segs)
                 B.bb(lvl, "floor", "white_oak_floor", -hx + 0.2, -hy + 0.2, z0 + 0.15, hx - 0.2, hy - 0.2, z0 + 0.17)
                 B.bb(lvl, "ceiling", "ceiling_white", -hx + 0.2, -hy + 0.2, z0 + h - 0.47, hx - 0.2, hy - 0.2, z0 + h - 0.45)
             if dusk:                                            # "lived-in" glow cards behind the glass

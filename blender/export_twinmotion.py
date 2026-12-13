@@ -128,6 +128,14 @@ TM_LIBRARY = {   # material key -> what to drag on in Twinmotion (Library > Mate
     "city_blocks": "keep (distant context - hide this file if you use Google tiles)",
     "city_roads": "keep (distant context)", "city_trees": "keep (distant context)", "city_trunks": "keep (distant context)",
     "ground_far": "Ground > dry grass / earth (distant)", "cyclorama": "not exported - use Twinmotion's sky / HDRI",
+    # interiors matched to the AI-finished gallery images (web/gallery/)
+    "rattan_cane": "Fabric > rattan / wicker weave, natural #C6A06C", "terracotta_pot": "Ceramic > terracotta, unglazed",
+    "piano_mahogany": "Wood > mahogany, high gloss lacquer", "paper_shade_glow": "keep (emissive - paper lantern; or Light > area light behind white fabric)",
+    "bottle_amber": "Glass > coloured glass, amber", "bottle_clear": "Glass > clear glass",
+    "agave_leaf": "Vegetation > swap for a library agave / succulent", "towel_white": "Fabric > cotton terry, white",
+    "books_mixed": "keep (or Library > Objects > books)", "art_rust": "Paint > matte, rust #A65A3A",
+    "art_ochre": "Paint > matte, ochre #C99A5B", "art_cream": "Paint > matte, cream #EADFCC",
+    "onyx_soft": "Stone > onyx (honey), add a dim area light behind it", "screen_white": "keep (emissive screen)",
 }
 
 

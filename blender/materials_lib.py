@@ -367,7 +367,7 @@ def recipes(pal):
         "matte_white_lacquer": (base, ("#ECE7DE", 0.45)),
         "appliance_steel": (m_metal, ("#9A9A98", 0.3)),
         "black_glass": (base, ("#151515", 0.05)),
-        "rubber_floor": (base, ("#2B2B2B", 0.9)),
+        "rubber_floor": (base, ("#181818", 0.85)),
         "cedar": (m_wood, ("#A06A43", "#B9845A", 0.9)),
         "teak": (m_wood, ("#9B7350", "#B28B66", 0.8)),
         "core_concrete": (base, ("#A8A49C", 0.9)),
@@ -390,9 +390,23 @@ def recipes(pal):
         "led_warm": (m_emission, ("#FFD7A0", 12.0)),
         "lamp_shade_glow": (m_emission, ("#F6E2C4", 2.5)),
         "onyx_backlit": (m_emission, ("#E9B56A", 3.0)),
+        "onyx_soft": (m_emission, ("#E2B57A", 0.22)),
         "screen_white": (m_emission, ("#F4F4F2", 0.6)),
         "fire": (m_emission, ("#FF8A2A", 25.0)),
         "window_life": (m_emission, ("#FFCF94", 1.6)),
+        # interior styling materials added to match the AI-finished gallery images (docs/07)
+        "rattan_cane": (m_fabric, ("#C6A06C", 140, 0.7, 0.0)),
+        "terracotta_pot": (base, ("#B26E4A", 0.85)),
+        "piano_mahogany": (m_wood, ("#4E2818", "#6E3A22", 0.6)),
+        "paper_shade_glow": (m_emission, ("#FBF1E2", 1.8)),
+        "bottle_amber": (base, ("#7A4317", 0.12)),
+        "bottle_clear": (base, ("#C9CFC6", 0.08)),
+        "agave_leaf": (m_foliage, ("#8BA090",)),
+        "art_rust": (base, ("#A65A3A", 0.9)),
+        "art_ochre": (base, ("#C99A5B", 0.9)),
+        "art_cream": (base, ("#EADFCC", 0.9)),
+        "towel_white": (m_fabric, ("#F1EEE8", 260, 0.5, 0.4)),
+        "books_mixed": (base, ("#B9A58A", 0.8)),
     }
 
 
@@ -426,7 +440,8 @@ def build_library(spec, tex_dir=TEX_DIR_DEFAULT):
 # Real edges are never knife-sharp: a render-time Bevel shader rounds every edge by a few mm so stone, metal,
 # millwork and furniture catch a highlight line (one of the strongest "it's a photo" cues). No geometry cost.
 NO_BEVEL = ("glass", "water", "led", "lamp", "onyx", "screen", "fire", "window_life", "crown", "lawn", "palm",
-            "olive", "city_tree", "lane_paint", "asphalt", "mirror", "sheer", "bedding")
+            "olive", "city_tree", "lane_paint", "asphalt", "mirror", "sheer", "bedding", "shade", "agave",
+            "bottle", "art_")
 BEVEL_RADIUS = {"travertine_podium": 0.012, "champagne_aluminium": 0.006, "warm_white_slab": 0.01,
                 "oatmeal_boucle": 0.03, "oatmeal_linen": 0.02, "cognac_leather": 0.025, "olive_velvet": 0.02}
 

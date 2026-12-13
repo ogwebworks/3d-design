@@ -100,7 +100,8 @@ class Piece:
         bmesh.ops.create_icosphere(self.bm, subdivisions=subdiv, radius=r, matrix=mtx)
         self._tag([f for f in self.bm.faces if f not in before], mat)
 
-    def torus(self, mat, c, R, r, segs=48, tube=10):
+    def torus(self, mat, c, R, r, segs=48, tube=10, axis="Z"):
+        """Ring in the XY plane (axis="Z"), or standing upright facing Y (axis="Y", mirrors / washer doors)."""
         before = set(self.bm.faces)
         verts = []
         for i in range(segs):
@@ -109,6 +110,8 @@ class Piece:
             for j in range(tube):
                 b = 2 * math.pi * j / tube
                 p = Vector(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b)))
+                if axis == "Y":
+                    p = Vector((p.x, p.z, p.y))
                 ring.append(self.bm.verts.new(p + Vector(c)))
             verts.append(ring)
         for i in range(segs):
@@ -244,22 +247,26 @@ def chair(col, loc, rot=0, mat="white_oak_furniture", seat="jute_rug"):
     return p.build(col, loc, rot + math.pi, bevel=0.005)
 
 
-def bed(col, loc, rot=0, w=1.95, l=2.1, bedding="bedding_ivory", accent="oatmeal_linen", headboard_w=3.4, nightstands=True):
-    """DET-05: walnut platform, upholstered linen headboard wall, ivory bedding, floating nightstands + lamps."""
+def bed(col, loc, rot=0, w=1.95, l=2.1, bedding="bedding_ivory", accent="oatmeal_linen", headboard_w=3.4, nightstands=True,
+        frame="walnut_millwork", head_mat="oatmeal_linen", head_h=1.25, stand_mat="walnut_millwork", lamp_base="white_ceramic"):
+    """DET-05: platform bed, headboard, layered bedding with a knitted throw, nightstands with gourd lamps."""
     p = Piece("FURN_bed")
-    p.bb("walnut_millwork", -w / 2 - 0.1, -l, 0.0, w / 2 + 0.1, 0.0, 0.28)
-    p.bb(bedding, -w / 2, -l + 0.05, 0.28, w / 2, -0.05, 0.55)
-    p.bb(accent, -w / 2 - 0.02, -l + 0.02, 0.45, w / 2 + 0.02, -l + 0.8, 0.58)        # throw
+    p.bb(frame, -w / 2 - 0.1, -l, 0.0, w / 2 + 0.1, 0.0, 0.32)
+    p.bb(bedding, -w / 2, -l + 0.05, 0.32, w / 2, -0.05, 0.58)
+    p.bb(bedding, -w / 2 - 0.03, -l + 0.03, 0.2, w / 2 + 0.03, -0.25, 0.56)          # duvet drop
+    p.bb(accent, -w / 2 - 0.05, -l + 0.02, 0.36, w / 2 + 0.05, -l + 0.75, 0.62)      # throw over the foot
     for sx in (-0.45, 0.45):
-        p.box(bedding, (sx * w / 1.95, -0.32, 0.66), (0.7, 0.22, 0.42))
-        p.box(accent, (sx * w / 1.95, -0.5, 0.62), (0.55, 0.16, 0.34))
-    p.bb("oatmeal_linen", -headboard_w / 2, 0.0, 0.0, headboard_w / 2, 0.12, 1.25)
+        p.box(bedding, (sx * w / 1.95, -0.3, 0.72), (0.72, 0.2, 0.42))
+        p.box(bedding, (sx * w / 1.95, -0.45, 0.68), (0.66, 0.18, 0.36))
+        p.box(accent, (sx * w / 3.2, -0.6, 0.66), (0.45, 0.14, 0.32))
+    if headboard_w:
+        p.bb(head_mat, -headboard_w / 2, 0.0, 0.0, headboard_w / 2, 0.12, head_h)
     if nightstands:
         for sx in (-1, 1):
             x = sx * (w / 2 + 0.38)
-            p.bb("walnut_millwork", x - 0.28, -0.42, 0.42, x + 0.28, 0.0, 0.6)
-            p.cyl("white_ceramic", (x, -0.22, 0.76), 0.08, 0.28, 20)
-            p.cyl("lamp_shade_glow", (x, -0.22, 0.98), 0.15, 0.2, 24, r2=0.12)
+            p.bb(stand_mat, x - 0.28, -0.42, 0.42, x + 0.28, 0.0, 0.6)
+            table_lamp(p, x - sx * 0.05, -0.2, 0.6, lamp_base, 0.52)
+            book_stack(p, x + sx * 0.12, -0.25, 0.6, 2, 0.18, 0.14)
     return p.build(col, loc, rot, bevel=0.03)
 
 
@@ -359,8 +366,462 @@ def curtains(col, x0, y0, x1, y1, z0, h, name="DECOR_sheers", stack=0.7):
     return p.build(col)
 
 
+# --- styling pieces matched to the AI-finished gallery images (gallery/*.jpg, docs/07)
+def cane_chair(col, loc, rot=0, frame="white_oak_furniture", name="FURN_cane_chair"):
+    """UA-01 / PH-01 / UB-01 dining: bentwood frame, woven cane back panel and rush seat. Faces -Y locally."""
+    p = Piece(name)
+    for sx in (-0.21, 0.21):
+        p.bb(frame, sx - 0.017, -0.21, 0, sx + 0.017, -0.18, 0.46)               # front legs
+        p.bb(frame, sx - 0.017, 0.18, 0, sx + 0.017, 0.22, 0.86)                 # back legs run up into the back
+    p.bb(frame, -0.23, -0.23, 0.43, 0.23, 0.23, 0.47)                            # seat frame
+    p.bb("rattan_cane", -0.2, -0.2, 0.465, 0.2, 0.2, 0.475)
+    p.bb(frame, -0.22, 0.19, 0.84, 0.22, 0.23, 0.88)                             # top rail
+    p.bb("rattan_cane", -0.19, 0.2, 0.55, 0.19, 0.215, 0.84)                     # cane back panel
+    p.bb(frame, -0.21, -0.19, 0.2, 0.21, -0.17, 0.22)
+    return p.build(col, loc, rot, bevel=0.006)
+
+
+def dining_cane(col, loc, rot=0, L=2.4, W=1.0, seats=6, frame="white_oak_furniture"):
+    """Walnut dining table (UA-01 / PH-01) with cane chairs on both long sides."""
+    p = Piece("FURN_dining_table")
+    p.bb("walnut_millwork", -L / 2, -W / 2, 0.72, L / 2, W / 2, 0.77)
+    for sx in (-1, 1):
+        p.bb("walnut_millwork", sx * (L / 2 - 0.3) - 0.05, -W / 2 + 0.12, 0, sx * (L / 2 - 0.3) + 0.05, W / 2 - 0.12, 0.72)
+    p.bb("walnut_millwork", -L / 2 + 0.3, -0.04, 0.12, L / 2 - 0.3, 0.04, 0.2)
+    t = p.build(col, loc, rot, bevel=0.01)
+    per_side = seats // 2
+    c, s = math.cos(rot), math.sin(rot)
+    for side in (-1, 1):
+        for k in range(per_side):
+            lx, ly = -L / 2 + L * (k + 0.5) / per_side, side * (W / 2 + 0.28)
+            cane_chair(col, (loc[0] + lx * c - ly * s, loc[1] + lx * s + ly * c, loc[2]), rot + (math.pi if side < 0 else 0), frame)
+    return t
+
+
+def lantern_pendant(col, loc, r=0.26, drop=0.7):
+    """UA-01 dining: two stacked paper lanterns."""
+    p = Piece("LIGHT_paper_lantern")
+    p.cyl("brushed_brass", (0, 0, drop / 2 + 0.1), 0.004, drop + 0.2, 6)
+    p.sphere("paper_shade_glow", (0, 0, 0), r, scale=(1, 1, 0.62), subdiv=3)
+    p.sphere("paper_shade_glow", (0, 0, -r * 1.05), r * 0.82, scale=(1, 1, 0.6), subdiv=3)
+    return p.build(col, loc, smooth=True)
+
+
+def rattan_pendant(col, loc, r=0.28, drop=0.8):
+    """UA-05 / UB-01: woven rattan dome."""
+    p = Piece("LIGHT_rattan_pendant")
+    p.cyl("brushed_brass", (0, 0, drop / 2 + 0.15), 0.004, drop, 6)
+    p.cyl("rattan_cane", (0, 0, 0.08), r, 0.3, 32, r2=r * 0.25)
+    p.cyl("paper_shade_glow", (0, 0, -0.06), r * 0.9, 0.01, 32)
+    return p.build(col, loc, smooth=True)
+
+
+def linen_pendant(col, loc, rot=0, L=1.6, drop=0.9):
+    """PH-01 dining: long rectangular linen shade."""
+    p = Piece("LIGHT_linen_pendant")
+    for sx in (-L / 2 + 0.15, L / 2 - 0.15):
+        p.cyl("dark_bronze_metal", (sx, 0, drop / 2 + 0.15), 0.003, drop, 6)
+    p.bb("lamp_shade_glow", -L / 2, -0.18, -0.15, L / 2, 0.18, 0.15)
+    return p.build(col, loc, rot, bevel=0.01)
+
+
+def table_lamp(p, x, y, z, base="white_ceramic", h=0.55):
+    """Ceramic gourd lamp with linen shade, drawn into an existing Piece at (x, y, z) = base bottom."""
+    p.sphere(base, (x, y, z + h * 0.22), h * 0.2, scale=(1, 1, 1.15))
+    p.cyl("brushed_brass", (x, y, z + h * 0.55), 0.008, h * 0.3, 8)
+    p.cyl("lamp_shade_glow", (x, y, z + h * 0.82), h * 0.24, h * 0.3, 28, r2=h * 0.18)
+
+
+def vase_branches(p, x, y, z, h=0.55, vase="white_ceramic"):
+    """Ceramic vase with a few olive branches (decor on islands, consoles, tables)."""
+    p.sphere(vase, (x, y, z + 0.1), 0.09, scale=(1, 1, 1.2))
+    for k in range(5):
+        a = k * 2.4
+        dx, dy = math.cos(a) * 0.06, math.sin(a) * 0.06
+        p.cyl("palm_trunk", (x + dx * 0.5, y + dy * 0.5, z + 0.2 + h * 0.3), 0.004, h * 0.6, 5)
+        for j in range(3):
+            p.sphere("olive_crown", (x + dx * (1 + j), y + dy * (1 + j), z + 0.25 + h * (0.35 + 0.2 * j)), 0.035, subdiv=1)
+
+
+def bowl(p, x, y, z, r=0.16, mat="walnut_millwork"):
+    p.cyl(mat, (x, y, z + 0.04), r, 0.08, 28, r2=r * 0.6)
+
+
+def book_stack(p, x, y, z, n=3, w=0.28, d=0.2):
+    cols = ("oatmeal_linen", "terracotta_linen", "bedding_ivory", "olive_velvet", "cognac_leather")
+    for k in range(n):
+        p.bb(cols[(k + int(x * 10)) % len(cols)], x - w / 2 + k * 0.01, y - d / 2, z + k * 0.035, x + w / 2 - k * 0.01, y + d / 2, z + (k + 1) * 0.035)
+
+
+def credenza(col, loc, rot=0, w=1.8, top="walnut_millwork", lamp=False, name="FURN_credenza"):
+    """UA-01 / UB-01 / PH-01: low floating walnut sideboard with fluted doors and styled top. Wall at y=0, faces -Y."""
+    p = Piece(name)
+    p.bb("walnut_millwork", -w / 2, -0.45, 0.12, w / 2, 0.0, 0.78)
+    p.bb(top, -w / 2 - 0.01, -0.46, 0.78, w / 2 + 0.01, 0.0, 0.81)
+    n = max(3, int(w / 0.06))
+    for k in range(n):
+        x = -w / 2 + (k + 0.5) * w / n
+        p.bb("walnut_millwork", x - 0.012, -0.465, 0.16, x + 0.012, -0.45, 0.74)   # fluting
+    for sx in (-1, 1):
+        p.bb("walnut_millwork", sx * (w / 2 - 0.1) - 0.02, -0.4, 0, sx * (w / 2 - 0.1) + 0.02, -0.05, 0.12)
+    vase_branches(p, -w / 2 + 0.3, -0.22, 0.81, 0.5)
+    bowl(p, 0.1, -0.24, 0.81, 0.18)
+    book_stack(p, w / 2 - 0.35, -0.22, 0.81)
+    if lamp:
+        table_lamp(p, w / 2 - 0.3, -0.22, 0.81 + 0.105)
+    return p.build(col, loc, rot, bevel=0.004)
+
+
+def channel_headboard(col, x0, x1, y, z, h=2.55, depth=0.1, flank=0.75, face=-1):
+    """UA-03: full-height channel-tufted linen headboard panel framed by walnut panels on a walnut wall.
+    Wall plane at y, panel faces `face` (-1 = -Y)."""
+    p = Piece("DECOR_channel_headboard")
+    w = x1 - x0
+    ya, yb = sorted((y, y + face * 0.04))
+    p.bb("walnut_millwork", x0, ya, 0, x1, yb, h + 0.3)
+    cx0, cx1 = x0 + flank, x1 - flank
+    n = 7
+    for k in range(n):
+        za, zb = 0.5 + k * (h - 0.5) / n, 0.5 + (k + 1) * (h - 0.5) / n
+        c0, c1 = sorted((y + face * 0.04, y + face * depth))
+        p.bb("oatmeal_linen", cx0, c0, za + 0.012, cx1, c1, zb - 0.012)
+    ob = p.build(col, (0, 0, z), bevel=0.03)
+    return ob
+
+
+def floating_nightstands(col, cx, y, z, bed_w, face=-1, mat="walnut_millwork", lamp_base="white_ceramic"):
+    """UA-03 / UA-05: wall-hung nightstands with a drawer, gourd lamp, book; either side of a bed centred at cx."""
+    p = Piece("FURN_nightstands")
+    for sx in (-1, 1):
+        x = cx + sx * (bed_w / 2 + 0.36)
+        ya, yb = sorted((y, y + face * 0.42))
+        p.bb(mat, x - 0.28, ya, 0.4, x + 0.28, yb, 0.58)
+        table_lamp(p, x - sx * 0.06, y + face * 0.2, 0.58, lamp_base, 0.5)
+        book_stack(p, x + sx * 0.12, y + face * 0.25, 0.58, 2, 0.18, 0.14)
+    return p.build(col, (0, 0, z), bevel=0.006)
+
+
+def gallery_frames(col, loc, rot=0, cols_=2, rows=2, fw=0.42, fh=0.52, gap=0.12):
+    """UA-05: grid of framed abstract prints (terracotta / ochre / cream)."""
+    p = Piece("DECOR_gallery_wall")
+    pal = (("art_cream", "art_rust", "art_ochre"), ("art_cream", "terracotta_linen", "jute_rug"),
+           ("art_cream", "art_ochre", "art_rust"), ("art_cream", "jute_rug", "terracotta_linen"))
+    k = 0
+    for r in range(rows):
+        for c in range(cols_):
+            x = (c - (cols_ - 1) / 2) * (fw + gap) + (0.08 if r else -0.05)
+            zc = (r - (rows - 1) / 2) * (fh + gap) * -1
+            a, b, cc = pal[k % 4]
+            p.bb("white_oak_furniture", x - fw / 2, -0.03, zc - fh / 2, x + fw / 2, 0, zc + fh / 2)
+            p.bb(a, x - fw / 2 + 0.05, -0.035, zc - fh / 2 + 0.05, x + fw / 2 - 0.05, -0.03, zc + fh / 2 - 0.05)
+            p.cyl(b, (x - 0.04, -0.038, zc + 0.05), 0.11, 0.004, 24, axis="Y")
+            p.bb(cc, x - 0.02, -0.04, zc - fh / 2 + 0.1, x + fw / 2 - 0.1, -0.036, zc - 0.05)
+            k += 1
+    return p.build(col, loc, rot)
+
+
+def abstract_art(col, loc, rot=0, w=1.6, h=1.1, name="DECOR_art_large"):
+    """UA-01 / PH-01: large layered abstract canvas in rust, ochre and cream (thin oak float frame)."""
+    p = Piece(name)
+    p.bb("white_oak_furniture", -w / 2, -0.03, -h / 2, w / 2, 0, h / 2)
+    p.bb("art_cream", -w / 2 + 0.03, -0.04, -h / 2 + 0.03, w / 2 - 0.03, -0.03, h / 2 - 0.03)
+    blocks = ((-0.42, 0.1, 0.5, 0.6, "art_rust"), (0.05, -0.15, 0.55, 0.45, "art_ochre"), (0.3, 0.2, 0.4, 0.4, "jute_rug"),
+              (-0.2, -0.3, 0.5, 0.25, "terracotta_linen"), (0.4, -0.3, 0.3, 0.25, "oatmeal_linen"))
+    for k, (cx, cz, bw, bh, m) in enumerate(blocks):
+        p.bb(m, w * cx - w * bw / 2, -0.042 - k * 0.001, h * cz - h * bh / 2, w * cx + w * bw / 2, -0.04 - k * 0.001, h * cz + h * bh / 2)
+    return p.build(col, loc, rot)
+
+
+def potted_olive(col, loc, h=2.2, pot_r=0.34, pot="terracotta_pot"):
+    """Olive tree in a terracotta (or stone) pot, as in UA-01 / UA-08 / PH-01."""
+    import random
+    rnd = random.Random(int(loc[0] * 100 + loc[1] * 10))
+    p = Piece("PLANT_olive_tree")
+    p.cyl(pot, (0, 0, pot_r * 0.75), pot_r, pot_r * 1.5, 32, r2=pot_r * 1.12)
+    p.cyl(pot, (0, 0, pot_r * 1.52), pot_r * 1.16, 0.06, 32)
+    p.cyl("palm_skirt", (0, 0, pot_r * 1.5), pot_r * 1.05, 0.02, 24)
+    for k in range(3):
+        a = k * 2.1
+        lean = 0.12
+        p.cyl("palm_trunk", (math.cos(a) * lean * 0.5, math.sin(a) * lean * 0.5, pot_r * 1.5 + h * 0.25), 0.035 - k * 0.006, h * 0.5, 8)
+    top = pot_r * 1.5 + h * 0.45
+    for i in range(16):
+        a = rnd.uniform(0, 2 * math.pi)
+        rr = rnd.uniform(0.0, 0.45) * h / 2.2
+        p.sphere("olive_crown", (math.cos(a) * rr, math.sin(a) * rr, top + rnd.uniform(0.0, 0.55) * h / 2.2), rnd.uniform(0.14, 0.24) * h / 2.2,
+                 scale=(1, 1, 0.75), subdiv=2)
+    return p.build(col, loc, smooth=True)
+
+
+def agave_pot(col, loc, r=0.26):
+    p = Piece("PLANT_agave")
+    p.cyl("terracotta_pot", (0, 0, r * 0.6), r, r * 1.2, 24, r2=r * 1.1)
+    for k in range(14):
+        a = k * 2 * math.pi / 14 + (0.3 if k % 2 else 0)
+        tilt = 0.5 if k % 2 else 0.9
+        for j in range(4):
+            t = (j + 1) / 4
+            p.sphere("agave_leaf", (math.cos(a) * 0.35 * t * tilt, math.sin(a) * 0.35 * t * tilt, r * 1.2 + 0.45 * t * (1.1 - tilt * 0.6)),
+                     0.05 * (1.2 - t * 0.6), subdiv=1)
+    return p.build(col, loc, smooth=True)
+
+
+def grand_piano(col, loc, rot=0):
+    """PH-01: mahogany grand piano, lid propped open. Keyboard on the -Y side locally."""
+    p = Piece("FURN_grand_piano")
+    # case outline: rectangle + rounded tail (stacked cylinders scaled)
+    p.bb("piano_mahogany", -0.75, -0.9, 0.62, 0.75, 0.3, 0.98)
+    p.cyl("piano_mahogany", (0.15, 0.3, 0.8), 1.0, 0.36, 40, scale=(0.6, 0.8, 1))
+    p.bb("bedding_ivory", -0.7, -1.05, 0.72, 0.7, -0.9, 0.75)                     # keys
+    p.bb("black_glass", -0.7, -0.98, 0.75, 0.7, -0.92, 0.77)
+    p.bb("piano_mahogany", -0.75, -1.08, 0.62, 0.75, -0.9, 0.72)
+    for (x, y) in ((-0.65, -0.8), (0.65, -0.8), (0.3, 0.9)):
+        p.cyl("piano_mahogany", (x, y, 0.31), 0.05, 0.62, 12)
+    # propped lid (tilted slab)
+    p.cyl("piano_mahogany", (0.15, 0.0, 1.4), 0.02, 0.85, 6)
+    ob = p.build(col, loc, rot, bevel=0.01, smooth=False)
+    q = Piece("FURN_grand_piano_lid")
+    q.bb("piano_mahogany", -0.75, -0.6, -0.015, 0.75, 1.0, 0.015)
+    lo = q.build(col, (0, 0, 0))
+    lo.parent = ob
+    lo.location = (0.0, -0.3, 1.0)
+    lo.rotation_euler = (0, -0.55, 0)
+    s = Piece("FURN_piano_bench")
+    s.bb("cognac_leather", -0.45, -0.18, 0.46, 0.45, 0.18, 0.52)
+    for sx in (-0.4, 0.4):
+        s.bb("piano_mahogany", sx - 0.03, -0.15, 0, sx + 0.03, 0.15, 0.46)
+    c, sn = math.cos(rot), math.sin(rot)
+    s.build(col, (loc[0] + 1.45 * sn, loc[1] - 1.45 * c, loc[2]), rot, bevel=0.01)
+    return ob
+
+
+def range_hood(col, loc, w=0.95, top_z=2.9, bottom_z=1.75, depth=0.55, face=-1):
+    """UA-02 / UB-02: tapered plaster hood (a frustum from a w x depth base to a narrow chimney). Wall at y=loc[1]."""
+    me = bpy.data.meshes.new("FURN_plaster_hood")
+    tw, td, kz = w * 0.55, depth * 0.5, bottom_z + 0.12
+    V = [(-w / 2, 0, bottom_z), (w / 2, 0, bottom_z), (w / 2, face * depth, bottom_z), (-w / 2, face * depth, bottom_z),
+         (-w / 2, 0, kz), (w / 2, 0, kz), (w / 2, face * depth, kz), (-w / 2, face * depth, kz),
+         (-tw / 2, 0, top_z), (tw / 2, 0, top_z), (tw / 2, face * td, top_z), (-tw / 2, face * td, top_z)]
+    F = [(0, 3, 2, 1), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+         (4, 5, 9, 8), (5, 6, 10, 9), (6, 7, 11, 10), (7, 4, 8, 11), (8, 9, 10, 11)]
+    if face > 0:
+        F = [tuple(reversed(f)) for f in F]
+    me.from_pydata(V, [], F)
+    me.materials.append(M["warm_plaster_walls"])
+    ob = bpy.data.objects.new("FURN_plaster_hood", me)
+    ob.location = loc
+    bv = ob.modifiers.new("Bevel", "BEVEL")
+    bv.width, bv.segments, bv.limit_method = 0.02, 3, "ANGLE"
+    col.objects.link(ob)
+    return ob
+
+
+def open_shelves(col, x0, x1, y, z, levels=(1.2, 1.55), face=-1, mat="walnut_millwork", depth=0.26):
+    """Open walnut shelves on a marble splash with ceramics (UA-02 / UB-02)."""
+    import random
+    rnd = random.Random(int(x0 * 31))
+    p = Piece("FURN_open_shelves")
+    for lv in levels:
+        ya, yb = sorted((y, y + face * depth))
+        p.bb(mat, x0, ya, lv, x1, yb, lv + 0.04)
+        x = x0 + 0.12
+        while x < x1 - 0.12:
+            r = rnd.uniform(0.04, 0.08)
+            if rnd.random() < 0.5:
+                p.cyl("white_ceramic", (x, y + face * 0.13, lv + 0.04 + r * 1.3), r, r * 2.6, 18)
+            else:
+                bowl(p, x, y + face * 0.13, lv + 0.04, r + 0.03, rnd.choice(("white_ceramic", "terracotta_pot", "walnut_millwork")))
+            x += r * 2 + rnd.uniform(0.08, 0.2)
+    return p.build(col, (0, 0, z))
+
+
+def fluted_stool(col, loc, rot=0, seat_h=0.66, legs="walnut_millwork"):
+    """UA-02 / UB-02: rounded boucle counter stool with a curved back on walnut legs."""
+    p = Piece("FURN_stool")
+    for sx in (-0.17, 0.17):
+        for sy in (-0.17, 0.17):
+            p.bb(legs, sx - 0.016, sy - 0.016, 0, sx + 0.016, sy + 0.016, seat_h)
+    p.bb(legs, -0.17, -0.18, 0.24, 0.17, -0.16, 0.27)
+    p.cyl("oatmeal_boucle", (0, 0, seat_h + 0.05), 0.23, 0.1, 28)
+    p.cyl("oatmeal_boucle", (0, 0.12, seat_h + 0.25), 0.21, 0.32, 28, scale=(1, 0.42, 1))
+    return p.build(col, loc, rot, bevel=0.03, smooth=True)
+
+
+def tub_stool(col, loc):
+    """UA-04: little teak stool by the tub with rolled towels."""
+    p = Piece("DECOR_tub_stool")
+    p.bb("teak", -0.2, -0.13, 0.38, 0.2, 0.13, 0.43)
+    for sx in (-0.15, 0.15):
+        p.bb("teak", sx - 0.025, -0.1, 0, sx + 0.025, 0.1, 0.38)
+    for k in range(2):
+        p.cyl("towel_white", (-0.05 + k * 0.1, 0, 0.5), 0.065, 0.3, 16, axis="Y")
+    p.cyl("towel_white", (0, 0, 0.62), 0.06, 0.28, 16, axis="Y")
+    return p.build(col, loc, bevel=0.01, smooth=True)
+
+
+def floor_lamp(col, loc, h=1.55):
+    p = Piece("LIGHT_floor_lamp")
+    p.cyl("brushed_brass", (0, 0, 0.01), 0.15, 0.02, 24)
+    p.cyl("brushed_brass", (0, 0, h / 2), 0.01, h, 8)
+    p.cyl("lamp_shade_glow", (0, 0, h), 0.2, 0.28, 28, r2=0.16)
+    return p.build(col, loc)
+
+
+def obox(p, mat, c, s, ang):
+    """Box rotated about Z by `ang`, drawn into Piece p."""
+    before = set(p.bm.faces)
+    mtx = Matrix.Translation(Vector(c)) @ Matrix.Rotation(ang, 4, "Z") @ Matrix.Diagonal((max(s[0], 1e-4), max(s[1], 1e-4), max(s[2], 1e-4), 1))
+    bmesh.ops.create_cube(p.bm, size=1.0, matrix=mtx)
+    p._tag([f for f in p.bm.faces if f not in before], mat)
+
+
+def sofa_round(col, loc, rot=0, R=1.7, arc=140, mat="oatmeal_boucle", name="FURN_sofa_curved", pillows=True):
+    """UA-01 / PH-01 curved boucle sofa: seat faces the centre of the curve (local +Y), back on the outer arc."""
+    p = Piece(name)
+    n = 12
+    seg = math.radians(arc) / n
+    for i in range(n):
+        a = math.radians(-arc / 2) + seg * (i + 0.5)
+        sx, sy = math.sin(a), -math.cos(a)                    # outward direction from the centre (0, R)
+        for (rad, d, z0, z1) in ((R, 0.9, 0.08, 0.44), (R + 0.36, 0.26, 0.44, 0.78)):
+            c = (sx * rad, R + sy * rad, (z0 + z1) / 2)
+            obox(p, mat, c, (seg * rad + 0.03, d, z1 - z0), a)
+        obox(p, "walnut_millwork", (sx * (R + 0.05), R + sy * (R + 0.05), 0.04), (seg * R + 0.02, 0.7, 0.08), a)
+    for side in (-1, 1):                                        # rounded arm ends
+        a = side * math.radians(arc / 2)
+        sx, sy = math.sin(a), -math.cos(a)
+        p.cyl(mat, (sx * (R + 0.1), R + sy * (R + 0.1), 0.33), 0.32, 0.5, 20)
+    if pillows:
+        for k, a in enumerate((-0.45, -0.15, 0.2, 0.5)):
+            sx, sy = math.sin(a), -math.cos(a)
+            obox(p, ("oatmeal_linen", "bedding_ivory", "terracotta_linen", "oatmeal_linen")[k],
+                 (sx * (R + 0.15), R + sy * (R + 0.15), 0.62), (0.45, 0.16, 0.4), a + (0.15 if k % 2 else -0.1))
+    return p.build(col, loc, rot, bevel=0.06, smooth=True)
+
+
+def tub_chair(col, loc, rot=0, mat="cognac_leather"):
+    """AMN-08: swivel tub chair (rounded back wrapping the seat). Faces -Y locally."""
+    p = Piece("FURN_tub_chair")
+    p.cyl("dark_bronze_metal", (0, 0, 0.02), 0.28, 0.04, 24)
+    p.cyl("dark_bronze_metal", (0, 0, 0.12), 0.04, 0.2, 12)
+    p.cyl(mat, (0, 0, 0.32), 0.38, 0.22, 28)
+    n = 12
+    for i in range(n):
+        t = math.radians(-25 + 230 * (i + 0.5) / n)               # wraps the back (+Y) and both sides
+        hh = 0.28 + 0.16 * max(0.0, math.sin(t))
+        obox(p, mat, (math.cos(t) * 0.33, math.sin(t) * 0.33, 0.43 + hh / 2), (0.2, 0.12, hh), t + math.pi / 2)
+    return p.build(col, loc, rot, bevel=0.04, smooth=True)
+
+
+def bar_stool(col, loc, rot=0, seat_h=0.76, mat="cognac_leather"):
+    """AMN-08: tall leather bar stool with a low back on walnut legs. Faces -Y locally (back at +Y)."""
+    p = Piece("FURN_bar_stool")
+    for sx in (-0.17, 0.17):
+        for sy in (-0.17, 0.17):
+            p.bb("walnut_millwork", sx - 0.017, sy - 0.017, 0, sx + 0.017, sy + 0.017, seat_h)
+    p.bb("brushed_brass", -0.18, -0.19, 0.3, 0.18, -0.17, 0.32)
+    p.bb(mat, -0.22, -0.21, seat_h, 0.22, 0.21, seat_h + 0.08)
+    p.bb(mat, -0.21, 0.15, seat_h + 0.08, 0.21, 0.22, seat_h + 0.38)
+    return p.build(col, loc, rot, bevel=0.025)
+
+
+def stone_column(col, x, y, z, h, r=0.45, mat="travertine_podium"):
+    p = Piece("DECOR_travertine_column")
+    p.bb(mat, x - r, y - r, z, x + r, y + r, z + h)
+    return p.build(col, bevel=0.01)
+
+
+def downlights(col, x0, y0, x1, y1, z, step=1.6):
+    """Recessed warm downlights (emissive discs) on a grid, as in PH-01 / UA-03."""
+    p = Piece("LIGHT_downlights")
+    nx, ny = max(1, int((x1 - x0) / step)), max(1, int((y1 - y0) / step))
+    for i in range(nx):
+        for j in range(ny):
+            x = x0 + (i + 0.5) * (x1 - x0) / nx
+            y = y0 + (j + 0.5) * (y1 - y0) / ny
+            p.cyl("led_warm", (x, y, z), 0.045, 0.01, 16)
+            p.cyl("dark_bronze_metal", (x, y, z + 0.006), 0.06, 0.006, 16)
+    return p.build(col)
+
+
+def power_rack(col, loc, rot=0):
+    p = Piece("FURN_power_rack")
+    for sx in (-0.6, 0.6):
+        for sy in (-0.6, 0.6):
+            p.bb("black_glass", sx - 0.04, sy - 0.04, 0, sx + 0.04, sy + 0.04, 2.3)
+    for sy in (-0.6, 0.6):
+        p.bb("black_glass", -0.64, sy - 0.04, 2.26, 0.64, sy + 0.04, 2.34)
+    p.cyl("appliance_steel", (0, -0.6, 1.4), 0.015, 2.1, 10, axis="X")
+    for sx in (-0.85, 0.85):
+        for k in range(3):
+            p.cyl("black_glass", (sx + (0.04 if sx > 0 else -0.04) * k, -0.6, 1.4), 0.22 - 0.04 * k, 0.04, 28, axis="X")
+    return p.build(col, loc, rot, bevel=0.005)
+
+
+def dumbbell_rack(col, loc, rot=0, w=2.4):
+    p = Piece("FURN_dumbbell_rack")
+    for sx in (-w / 2, w / 2):
+        p.bb("black_glass", sx - 0.03, -0.3, 0, sx + 0.03, 0.3, 0.9)
+    for k, (z, y) in enumerate(((0.35, -0.12), (0.7, 0.12))):
+        p.bb("black_glass", -w / 2, y - 0.12, z - 0.03, w / 2, y + 0.12, z)
+        n = int(w / 0.22)
+        for i in range(n):
+            x = -w / 2 + (i + 0.5) * w / n
+            rr = 0.05 + 0.006 * i
+            for dx in (-0.08, 0.08):
+                p.cyl("black_glass", (x + dx * 0, y + dx, z + rr), rr, 0.05, 16, axis="Y")
+            p.cyl("appliance_steel", (x, y, z + rr), 0.015, 0.16, 8, axis="Y")
+    return p.build(col, loc, rot)
+
+
+def weight_bench(col, loc, rot=0):
+    p = Piece("FURN_weight_bench")
+    p.bb("cognac_leather", -0.15, -0.6, 0.42, 0.15, 0.6, 0.5)
+    p.bb("black_glass", -0.04, -0.5, 0, 0.04, 0.5, 0.42)
+    p.bb("black_glass", -0.3, -0.55, 0, 0.3, -0.48, 0.05)
+    p.bb("black_glass", -0.3, 0.48, 0, 0.3, 0.55, 0.05)
+    return p.build(col, loc, rot, bevel=0.02)
+
+
+def treadmill(col, loc, rot=0):
+    """Faces -Y locally (screen at -Y)."""
+    p = Piece("FURN_treadmill")
+    p.bb("black_glass", -0.42, -0.9, 0, 0.42, 1.0, 0.22)
+    p.bb("rubber_floor", -0.3, -0.85, 0.22, 0.3, 0.95, 0.24)
+    for sx in (-0.4, 0.4):
+        p.bb("appliance_steel", sx - 0.03, -0.95, 0, sx + 0.03, -0.85, 1.25)
+        p.bb("appliance_steel", sx - 0.025, -0.95, 1.0, sx + 0.025, -0.45, 1.04)
+    p.bb("black_glass", -0.35, -1.0, 1.2, 0.35, -0.9, 1.55)
+    p.bb("screen_white", -0.3, -0.89, 1.25, 0.3, -0.885, 1.5)
+    return p.build(col, loc, rot, bevel=0.01)
+
+
+def spin_bike(col, loc, rot=0):
+    """Faces -Y locally (screen at -Y)."""
+    p = Piece("FURN_bike")
+    p.bb("black_glass", -0.05, -0.55, 0, 0.05, 0.55, 0.06)
+    p.cyl("black_glass", (0, -0.25, 0.32), 0.24, 0.06, 32, axis="X")
+    p.cyl("appliance_steel", (0, -0.25, 0.32), 0.12, 0.065, 24, axis="X")
+    obox(p, "black_glass", (0, 0.1, 0.45), (0.06, 0.08, 0.9), 0)
+    p.bb("rubber_floor", -0.12, 0.05, 0.9, 0.12, 0.32, 0.96)
+    p.bb("black_glass", -0.04, -0.45, 0.3, 0.04, -0.37, 1.15)
+    p.bb("appliance_steel", -0.25, -0.5, 1.1, 0.25, -0.44, 1.14)
+    p.bb("black_glass", -0.2, -0.62, 1.15, 0.2, -0.56, 1.42)
+    p.bb("screen_white", -0.17, -0.625, 1.18, 0.17, -0.62, 1.39)
+    return p.build(col, loc, rot, bevel=0.01)
+
+
+def cable_machine(col, loc, rot=0):
+    p = Piece("FURN_cable_machine")
+    for sx in (-0.7, 0.7):
+        p.bb("black_glass", sx - 0.05, -0.2, 0, sx + 0.05, 0.2, 2.3)
+        p.bb("appliance_steel", sx - 0.15, -0.1, 0.2, sx + 0.15, 0.1, 1.2)       # weight stacks
+    p.bb("black_glass", -0.75, -0.2, 2.25, 0.75, 0.2, 2.33)
+    return p.build(col, loc, rot)
+
+
 # --- kitchen & millwork (UA-02, UB-02, PH-02, DET-12)
-def kitchen_run(col, x0, x1, y_wall, z0, ceil, facing=-1, fridge_left=True):
+def kitchen_run(col, x0, x1, y_wall, z0, ceil, facing=-1, fridge_left=True, hood_w=0.0):
     """Linear kitchen on a wall at y_wall, facing -Y (facing=-1) or +Y. Walnut bases, white uppers, marble splash."""
     p = Piece("FURN_kitchen_run")
     d0 = y_wall + facing * 0.62
@@ -371,7 +832,13 @@ def kitchen_run(col, x0, x1, y_wall, z0, ceil, facing=-1, fridge_left=True):
     sa, sb = sorted((y_wall, y_wall + facing * 0.02))
     p.bb("calacatta_marble", x0, sa, 0.92, x1, sb, 1.55)
     ua, ub = sorted((y_wall, y_wall + facing * 0.36))
-    p.bb("matte_white_lacquer", x0, ua, 1.55, x1, ub, ceil - 0.02)
+    xm_ = (x0 + x1) / 2
+    if hood_w:
+        p.bb("matte_white_lacquer", x0, ua, 1.75, xm_ - hood_w / 2, ub, ceil - 0.02)
+        p.bb("matte_white_lacquer", xm_ + hood_w / 2, ua, 1.75, x1, ub, ceil - 0.02)
+        p.bb("calacatta_marble", x0, sa, 1.55, x1, sb, 1.75)
+    else:
+        p.bb("matte_white_lacquer", x0, ua, 1.55, x1, ub, ceil - 0.02)
     n = max(2, int((x1 - x0) / 0.6))
     for i in range(1, n):
         x = x0 + i * (x1 - x0) / n
@@ -401,31 +868,53 @@ def island(col, loc, rot=0, L=3.0, W=1.1, H=0.92, mat="calacatta_marble", base="
     return p.build(col, loc, rot, bevel=0.005)
 
 
-def bookshelf(col, loc, rot=0, w=2.6, h=2.6, d=0.38):
-    """UA-07 / PH-05 walnut shelving wall with books and ceramics."""
+def bookshelf(col, loc, rot=0, w=2.6, h=2.6, d=0.38, lower=True, leds=True, bays=3):
+    """UA-07 / UB-01 / PH-01 walnut library wall: closed lower cabinets, lit open shelves with books and ceramics.
+    Local frame: front at y=0 facing -Y, back panel at y=d."""
     import random
     rnd = random.Random(int(loc[0] * 7 + loc[1] * 13))
     p = Piece("FURN_bookshelf")
-    p.bb("walnut_millwork", -w / 2, 0, 0, w / 2, d, 0.04)
+    base_h = 0.78 if lower else 0.04
+    p.bb("walnut_millwork", -w / 2, 0, 0, w / 2, d, base_h)
+    if lower:
+        for k in range(bays * 2):
+            x = -w / 2 + k * w / (bays * 2)
+            p.bb("walnut_millwork", x + 0.004, -0.02, 0.06, x + w / (bays * 2) - 0.004, 0.0, base_h - 0.02)   # doors
+    p.bb("walnut_millwork", -w / 2, -0.02, base_h, w / 2, d, base_h + 0.04)
     p.bb("walnut_millwork", -w / 2, 0, h - 0.04, w / 2, d, h)
-    p.bb("walnut_millwork", -w / 2, d - 0.02, 0, w / 2, d, h)
-    for k in range(5):
-        x = -w / 2 + k * w / 4
-        p.bb("walnut_millwork", x - 0.02, 0, 0, x + 0.02, d, h)
-    for r in range(1, 6):
-        z = r * h / 6
-        p.bb("walnut_millwork", -w / 2, 0, z - 0.02, w / 2, d, z + 0.02)
+    p.bb("walnut_millwork", -w / 2, d - 0.02, base_h, w / 2, d, h)
+    for k in range(bays + 1):
+        x = -w / 2 + k * w / bays
+        p.bb("walnut_millwork", x - 0.025, 0, base_h, x + 0.025, d, h)
+    rows = 4
+    for r in range(rows):
+        z = base_h + 0.04 + r * (h - base_h - 0.04) / rows
+        if r:
+            p.bb("walnut_millwork", -w / 2, 0, z - 0.02, w / 2, d, z + 0.02)
+        if leds:
+            zt = base_h + 0.04 + (r + 1) * (h - base_h - 0.04) / rows
+            p.bb("led_warm", -w / 2 + 0.03, 0.03, zt - 0.03, w / 2 - 0.03, 0.05, zt - 0.022)
         x = -w / 2 + 0.08
         while x < w / 2 - 0.15:
-            if rnd.random() < 0.7:
-                bw = rnd.uniform(0.02, 0.05)
-                bh = rnd.uniform(0.2, 0.3)
-                p.bb(rnd.choice(("oatmeal_linen", "terracotta_linen", "cognac_leather", "bedding_ivory", "olive_velvet")),
-                     x, 0.05, z + 0.02, x + bw, 0.3, z + 0.02 + bh)
-                x += bw + 0.004
+            u = rnd.random()
+            if u < 0.4:
+                n = rnd.randint(4, 9)
+                for _ in range(n):
+                    bw, bh = rnd.uniform(0.025, 0.05), rnd.uniform(0.2, 0.3)
+                    p.bb(rnd.choice(("oatmeal_linen", "terracotta_linen", "bedding_ivory", "books_mixed", "cognac_leather", "art_cream")),
+                         x, 0.06, z + 0.02, x + bw, 0.3, z + 0.02 + bh)
+                    x += bw + 0.003
+                x += 0.08
+            elif u < 0.75:
+                r_ = rnd.uniform(0.05, 0.1)
+                if rnd.random() < 0.5:
+                    p.sphere(rnd.choice(("white_ceramic", "terracotta_pot", "art_cream")), (x + r_, 0.18, z + 0.02 + r_ * 1.1), r_, scale=(1, 1, 1.15))
+                else:
+                    p.cyl(rnd.choice(("white_ceramic", "terracotta_pot", "walnut_millwork")), (x + r_, 0.18, z + 0.02 + r_ * 1.3), r_, r_ * 2.6, 18, r2=r_ * 0.6)
+                x += r_ * 2 + 0.12
             else:
-                p.cyl("white_ceramic", (x + 0.08, 0.18, z + 0.12), 0.07, 0.2, 16)
-                x += 0.3
+                book_stack(p, x + 0.16, 0.18, z + 0.02, 3, 0.26, 0.18)
+                x += 0.4
     return p.build(col, loc, rot)
 
 
@@ -443,7 +932,7 @@ def console(col, loc, rot=0, w=1.4):
     p = Piece("FURN_console")
     p.bb("walnut_millwork", -w / 2, 0, 0.8, w / 2, 0.38, 0.95)
     p.cyl("white_ceramic", (w / 4, 0.2, 1.1), 0.1, 0.3, 20)
-    p.torus("brushed_brass", (0, 0.02, 1.65), 0.42, 0.015)
+    p.torus("brushed_brass", (0, 0.02, 1.65), 0.42, 0.015, axis="Y")
     p.cyl("mirror", (0, 0.015, 1.65), 0.41, 0.01, 40, axis="Y")
     return p.build(col, loc, rot)
 
@@ -487,9 +976,9 @@ def vanity(col, loc, rot=0, w=1.6, double=True, mat="walnut_millwork", top="cala
         p.bb("brushed_brass", x - 0.03, -0.02, 1.0, x + 0.03, 0.0, 1.06)
         p.cyl("brushed_brass", (x, -0.1, 1.03), 0.012, 0.18, 12, axis="Y")
         if mirrors == "round":
-            p.torus("led_warm", (x, -0.005, 1.55), 0.36, 0.008)
+            p.torus("led_warm", (x, -0.005, 1.55), 0.36, 0.008, axis="Y")
             p.cyl("mirror", (x, -0.015, 1.55), 0.34, 0.012, 48, axis="Y")
-            p.torus("brushed_brass", (x, -0.02, 1.55), 0.345, 0.012)
+            p.torus("brushed_brass", (x, -0.02, 1.55), 0.345, 0.012, axis="Y")
         elif mirrors == "oval":
             p.cyl("mirror", (x, -0.015, 1.55), 0.3, 0.012, 48, axis="Y", scale=(1, 1.6, 1))
     return p.build(col, loc, rot, bevel=0.004)
@@ -534,7 +1023,7 @@ def washer_dryer(col, loc, rot=0):
     for k, z in enumerate((0.0, 0.88)):
         p.bb("matte_white_lacquer", -0.3, -0.62, z, 0.3, 0.0, z + 0.85)
         p.cyl("black_glass", (0, -0.625, z + 0.42), 0.2, 0.01, 32, axis="Y")
-        p.torus("appliance_steel", (0, -0.63, z + 0.42), 0.21, 0.015)
+        p.torus("appliance_steel", (0, -0.63, z + 0.42), 0.21, 0.015, axis="Y")
     return p.build(col, loc, rot, bevel=0.01)
 
 
@@ -572,7 +1061,11 @@ def wall(col_part, x0, y0, x1, y1, z0, h, doors=(), t=0.12, mat="warm_plaster_wa
     return p.build(col_part)
 
 
+FILL = 1.8      # interior fill-light multiplier (the AI-finished gallery images are bright and evenly lit)
+
+
 def area_light(col, name, loc, size, energy, color=WARM, shape="RECTANGLE"):
+    energy *= FILL
     ld = bpy.data.lights.new(name, "AREA")
     ld.shape = shape
     ld.size = size[0]
@@ -625,75 +1118,117 @@ def build_unit_A(col, lights, level="L10"):
     door.bb("brushed_brass", -8.9, -4.6, 1.0, -8.88, -4.5, 1.04)
     door.build(col, (0, 0, z))
 
-    # great room: living (UA-01)
-    rug(col, (-18.4, -10.4, Z()), 3.8, 2.8)
-    sectional_L(col, (-18.4, -8.95, Z()), 0.0)
-    lounge_chair(col, (-19.6, -12.1, Z()), math.pi + 0.35, ottoman=False)
-    lounge_chair(col, (-17.2, -12.1, Z()), math.pi - 0.35, ottoman=False)
-    coffee_table_round(col, (-18.3, -10.6, Z()))
-    side_table(col, (-20.6, -8.7, Z()))
-    olive_tree(col, (-20.5, -12.5, Z()), 2.1)
-    art(col, (-12.88, -10.9, Z(1.55)), -math.pi / 2, 1.3, 1.1)
-    # dining (UA-01)
-    dining_set(col, (-14.6, -10.6, Z()), math.pi / 2)
-    pendant_drum(col, (-14.6, -10.6, Z(ceil - 1.05)), 0.42)
-    point_light(lights, "L_A_dining_pendant", (-14.6, -10.6, Z(ceil - 1.25)), 60, 0.2)
-    # kitchen (UA-02)
-    kitchen_run(col, -20.0, -15.6, -4.26, z, ceil, facing=-1, fridge_left=True)
-    island(col, (-17.6, -6.5, Z()), 0.0)
+    # ---- great room: living (UA-01, gallery/ref-ua-01.jpg). The UA-01 camera looks into the mirrored A_SE copy,
+    # which is how the gallery image is composed (glass corner on the left, dining + sideboard on the right).
+    rug(col, (-18.3, -10.5, Z()), 3.8, 3.2)
+    sofa_round(col, (-18.3, -12.05, Z()), 0.0, R=1.75, arc=135)               # in front of the glass, facing the room
+    lounge_chair(col, (-19.25, -8.95, Z()), 0.5, ottoman=False)   # cognac chairs facing the sofa
+    lounge_chair(col, (-17.45, -8.85, Z()), -0.45, ottoman=False)
+    coffee_table_round(col, (-18.3, -10.55, Z()), 0.55, 0.38)
+    p = Piece("DECOR_coffee_table_styling")
+    book_stack(p, -18.45, -10.45, 0.38, 3, 0.3, 0.22)
+    bowl(p, -18.05, -10.7, 0.38, 0.14, "white_ceramic")
+    p.build(col, (0, 0, z))
+    side_table(col, (-16.3, -11.9, Z()))
+    potted_olive(col, (-20.35, -12.35, Z()), 2.0, 0.32)
+    floor_lamp(col, (-20.4, -9.6, Z()))
+    # dining (UA-01): walnut table + cane chairs, paper lanterns, fluted walnut sideboard + large abstract on the east wall
+    dining_cane(col, (-15.0, -11.0, Z()), math.pi / 2, 2.2, 0.95, seats=6)
+    lantern_pendant(col, (-15.0, -11.0, Z(ceil - 0.95)), 0.26)
+    point_light(lights, "L_A_dining_pendant", (-15.0, -11.0, Z(ceil - 1.1)), 45, 0.25)
+    credenza(col, (-12.86, -10.8, Z()), -math.pi / 2, 2.4, top="calacatta_marble")
+    abstract_art(col, (-12.86, -10.8, Z(1.75)), -math.pi / 2, 1.5, 1.05)
+    # ---- kitchen (UA-02): walnut bases, white uppers either side of a tapered plaster hood, open walnut shelves on the
+    # Calacatta splash, tall walnut pantry on the right, waterfall island with four boucle stools, three brass bar pendants
+    kitchen_run(col, -20.4, -16.3, -4.26, z, ceil, facing=-1, fridge_left=False, hood_w=1.0)
+    range_hood(col, (-18.35, -4.26, z), 1.0, ceil - 0.02, 1.75, 0.55)
+    open_shelves(col, -20.3, -19.0, -4.26, z, levels=(1.25,), depth=0.24)
+    open_shelves(col, -17.7, -16.4, -4.26, z, levels=(1.25,), depth=0.24)
+    island(col, (-18.35, -6.55, Z()), 0.0, 2.9, 1.05)
     for k in range(4):
-        stool(col, (-18.7 + k * 0.72, -7.35, Z()), math.pi)
+        fluted_stool(col, (-19.4 + k * 0.7, -7.4, Z()), math.pi)
     for k in range(3):
-        pendant_linear(col, (-17.6, -6.5, Z(ceil - 0.8)), 0, 0.8) if k == 1 else pendant_globe(col, (-18.6 + k * 1.0, -6.5, Z(ceil - 0.85)))
+        pendant_linear(col, (-19.35 + k * 1.0, -6.55, Z(ceil - 0.85)), 0, 0.8)
+    p = Piece("DECOR_island_styling")
+    vase_branches(p, -18.9, -6.4, 0.92, 0.5)
+    bowl(p, -17.7, -6.5, 0.92, 0.17, "walnut_millwork")
+    p.build(col, (0, 0, z))
     curtains(col, -20.85, -12.8, -12.95, -12.8, z, ceil - 0.05)
     curtains(col, -20.8, -12.85, -20.8, -4.35, z, ceil - 0.05)
     area_light(lights, "L_A_great_room", (-17, -8.6, Z(ceil - 0.02)), (6.0, 6.0), 650)
-    # primary bedroom (UA-03): headboard on the bath wall, facing the south glass
-    rug(col, (-10.8, -11.1, Z()), 2.8, 2.4)
-    bed(col, (-10.8, -8.7, Z()), 0.0, headboard_w=3.6)
-    p = Piece("DECOR_walnut_headboard_panel")
-    p.bb("walnut_millwork", -12.7, -8.68, 0, -8.9, -8.64, ceil - 0.05)
-    p.build(col, (0, 0, z))
-    bench(col, (-10.8, -11.25, Z()), 0.0)
+    # ---- primary bedroom (UA-03): bed against the east wall facing west, so the window is on the right as in the image;
+    # full-height channel-tufted linen panel framed by walnut, floating nightstands, cognac bench, jute rug
+    rug(col, (-10.6, -10.75, Z()), 2.6, 3.0, math.pi / 2)
+    bed(col, (-8.96, -10.75, Z()), -math.pi / 2, headboard_w=0, frame="oatmeal_linen", stand_mat="walnut_millwork")
+    p = Piece("DECOR_channel_headboard")                                       # wall face x=-8.90, faces -X
+    p.bb("walnut_millwork", -8.94, -12.8, 0, -8.905, -8.66, ceil - 0.05)       # stand proud of the plaster (no coplanar faces)
+    for k in range(7):
+        za, zb = 0.45 + k * 2.05 / 7, 0.45 + (k + 1) * 2.05 / 7
+        p.bb("oatmeal_linen", -9.04, -11.85, za + 0.012, -8.94, -9.65, zb - 0.012)
+    p.bb("brushed_brass", -8.97, -11.87, 0.0, -8.94, -11.85, ceil - 0.05)
+    p.bb("brushed_brass", -8.97, -9.65, 0.0, -8.94, -9.63, ceil - 0.05)
+    p.build(col, (0, 0, z), bevel=0.008)     # bevel must stay below half the 4 cm panel thickness
+    bench(col, (-11.3, -10.75, Z()), math.pi / 2)
     curtains(col, -12.7, -12.8, -8.95, -12.8, z, ceil - 0.05)
-    area_light(lights, "L_A_primary", (-10.8, -10.8, Z(ceil - 0.02)), (2.5, 2.5), 140)
-    # primary bath (UA-04): double vanity on the hall wall, tub on the west wall, shower, WC
+    downlights(col, -12.4, -12.4, -9.2, -9.0, Z(ceil - 0.01), 1.6)
+    area_light(lights, "L_A_primary", (-10.8, -10.8, Z(ceil - 0.02)), (2.5, 2.5), 160)
+    # ---- primary bath (UA-04): marble walk-in shower on the left (west), floating walnut double vanity with round
+    # back-lit mirrors on the north wall, freestanding tub on the right with a teak stool and towels, limestone floor
     wall_tile(col, -12.74, -8.55, -8.86, -5.66, z, 0.0, "limestone_porcelain", "SAN_floor_tile")
-    wall_tile(col, -12.74, -5.72, -8.86, -5.66, z, 1.2)
-    wall_tile(col, -12.74, -8.55, -12.68, -5.66, z, 1.2)
-    vanity(col, (-11.4, -5.66, Z()), math.pi, 1.6)
-    bathtub(col, (-12.15, -7.4, Z()), math.pi / 2)
-    shower(col, -9.95, -6.95, -8.86, -5.66, z, ceil, glass_side="x0")
-    toilet(col, (-8.86, -7.9, Z()), math.pi / 2)
-    # UA-04 shows a window over the tub, but the plan puts this bath inside the unit: a back-lit onyx panel
-    # gives the same glow without breaking the plan (docs/06 conflict 3)
-    p = Piece("DECOR_onyx_window_panel")
-    p.bb("onyx_backlit", -12.67, -8.1, 0.75, -12.64, -6.7, ceil - 0.35)
+    wall_tile(col, -12.74, -8.55, -12.68, -5.66, z, ceil - 0.05)                 # shower walls, full height Calacatta
+    wall_tile(col, -12.74, -5.72, -11.6, -5.66, z, ceil - 0.05)
+    wall_tile(col, -12.74, -8.55, -11.6, -8.49, z, ceil - 0.05)
+    wall_tile(col, -11.6, -5.72, -8.86, -5.66, z, 1.2)                          # vanity splash
+    p = Piece("SAN_shower_niche")
+    p.bb("calacatta_marble", -12.68, -7.3, 1.05, -12.6, -6.5, 1.07)
+    p.cyl("bottle_clear", (-12.64, -7.1, 1.15), 0.035, 0.18, 12)
+    p.cyl("bottle_amber", (-12.64, -6.95, 1.14), 0.03, 0.16, 12)
     p.build(col, (0, 0, z))
-    area_light(lights, "L_A_bath", (-10.8, -7.1, Z(ceil - 0.02)), (1.8, 1.4), 70)
-    # hall / foyer (UA-10)
+    shower(col, -12.68, -8.49, -11.6, -5.72, z, ceil, glass_side="x1")
+    vanity(col, (-10.7, -5.66, Z()), 0.0, 1.5)
+    p = Piece("DECOR_vanity_styling")
+    vase_branches(p, -10.7, -5.85, 0.86, 0.35)
+    p.build(col, (0, 0, z))
+    bathtub(col, (-9.36, -7.15, Z()), math.pi / 2)
+    tub_stool(col, (-9.45, -8.25, Z()))
+    toilet(col, (-11.3, -8.55, Z()), math.pi)
+    # UA-04 shows a window behind the tub, but the plan puts this bath inside the unit (demising wall): a back-lit
+    # onyx panel gives the same glow without breaking the plan (docs/06 conflict 3)
+    p = Piece("DECOR_onyx_window_panel")
+    p.bb("onyx_soft", -8.94, -8.1, 0.7, -8.91, -6.2, ceil - 0.3)
+    p.build(col, (0, 0, z))
+    area_light(lights, "L_A_bath", (-10.8, -7.1, Z(ceil - 0.02)), (1.8, 1.4), 90)
+    # ---- hall / foyer (UA-10)
     console(col, (-11.6, -4.26, Z()), math.pi)
     area_light(lights, "L_A_hall", (-10.8, -4.9, Z(ceil - 0.02)), (2.0, 0.6), 25)
-    # bedroom 2 (UA-05): headboard on the north (demising) wall
-    rug(col, (-18.7, -2.6, Z()), 2.2, 1.8)
-    bed(col, (-18.7, -0.05, Z()), math.pi, w=1.6, l=2.0, bedding="bedding_ivory", accent="terracotta_linen", headboard_w=1.8)
-    desk(col, (-20.45, -3.3, Z()), math.pi / 2, 1.2, 0.6)
-    chair(col, (-19.95, -3.3, Z()), -math.pi / 2)
+    # ---- bedroom 2 (UA-05): light-oak bed with terracotta linen, gallery wall, rattan pendant, desk + cane chair at the glass
+    rug(col, (-18.75, -2.4, Z()), 2.6, 2.0)
+    bed(col, (-18.75, -0.19, Z()), 0.0, w=1.6, l=2.05, bedding="terracotta_linen", accent="oatmeal_linen",
+        headboard_w=1.75, frame="white_oak_furniture", head_mat="white_oak_furniture", head_h=0.95,
+        stand_mat="white_oak_furniture", lamp_base="white_ceramic")
+    gallery_frames(col, (-18.75, -0.07, Z(1.75)), 0.0)
+    rattan_pendant(col, (-17.6, -0.9, Z(ceil - 0.9)))
+    desk(col, (-20.45, -3.0, Z()), math.pi / 2, 1.2, 0.6)
+    cane_chair(col, (-19.9, -3.0, Z()), -math.pi / 2)
     curtains(col, -20.8, -4.1, -20.8, -0.15, z, ceil - 0.05)
-    area_light(lights, "L_A_bed2", (-18.8, -2.1, Z(ceil - 0.02)), (2.0, 2.0), 90)
-    # den (UA-07)
-    bookshelf(col, (-12.8, -0.06, Z()), math.pi, 2.6, 2.6)
-    lounge_chair(col, (-13.4, -2.6, Z()), -0.5)
-    side_table(col, (-12.3, -3.3, Z()))
-    rug(col, (-12.8, -2.2, Z()), 2.2, 1.6)
-    area_light(lights, "L_A_den", (-12.8, -2.1, Z(ceil - 0.02)), (1.8, 1.8), 70)
-    # bath 2 (UA-06)
+    area_light(lights, "L_A_bed2", (-18.8, -2.1, Z(ceil - 0.02)), (2.0, 2.0), 110)
+    # ---- den (UA-07): full-width walnut library wall (lower cabinets, lit shelves), cognac lounge chair + ottoman,
+    # oak desk with an upholstered chair, travertine side table. The den is an inner room on the plan (no window).
+    bookshelf(col, (-12.8, -0.06 - 0.36, Z()), 0.0, 3.0, ceil - 0.15, 0.36)
+    lounge_chair(col, (-13.55, -2.7, Z()), -0.45, ottoman=True)
+    block_table(col, (-14.0, -1.6, Z()), 0.0, 0.4, 0.4, 0.5)
+    desk(col, (-11.85, -2.6, Z()), -math.pi / 2, 1.3, 0.6)
+    chair(col, (-12.45, -2.6, Z()), math.pi / 2, "white_oak_furniture", "oatmeal_boucle")
+    rug(col, (-12.8, -2.3, Z()), 2.6, 2.0)
+    downlights(col, -14.1, -3.9, -11.5, -0.6, Z(ceil - 0.01), 1.3)
+    area_light(lights, "L_A_den", (-12.8, -2.1, Z(ceil - 0.02)), (2.4, 2.4), 170)
+    # ---- bath 2 (UA-06)
     wall_tile(col, -16.74, -4.14, -14.46, -1.66, z, 0.0, "limestone_porcelain", "SAN_floor_tile")
     vanity(col, (-15.6, -4.14, Z()), math.pi, 0.9, double=False, mat="white_oak_furniture", top="white_ceramic")
     shower(col, -16.74, -2.7, -15.4, -1.66, z, ceil, glass_side="x1")
     toilet(col, (-14.46, -2.3, Z()), math.pi / 2)
     area_light(lights, "L_A_bath2", (-15.6, -2.9, Z(ceil - 0.02)), (1.2, 1.2), 40)
-    # powder (UA-09) + laundry (UA-12)
+    # ---- powder (UA-09) + laundry (UA-12)
     wall_tile(col, -11.14, -4.14, -11.08, -2.26, z, ceil - 0.05, "walnut_millwork", "DECOR_powder_panelling")
     pedestal_basin(col, (-10.0, -2.55, Z()))
     toilet(col, (-11.14, -3.5, Z()), -math.pi / 2)
@@ -703,15 +1238,18 @@ def build_unit_A(col, lights, level="L10"):
     p.bb("calacatta_marble", -10.2, -0.64, 0.88, -8.9, -0.06, 0.92)
     p.build(col, (0, 0, z))
     area_light(lights, "L_A_powder", (-10.0, -3.2, Z(ceil - 0.02)), (0.8, 0.8), 25)
-    # balcony (UA-08)
+    # ---- balcony (UA-08): olive tree in a big terracotta pot, agave, teak table with cane chairs
     bz = level_z(level) + 0.05
     p = Piece("FURN_balcony_table")
-    p.cyl("teak", (0, 0, 0.72), 0.45, 0.04, 32)
-    p.cyl("teak", (0, 0, 0.36), 0.05, 0.72, 12)
-    p.build(col, (-19.3, -14.1, bz))
-    chair(col, (-19.9, -14.1, bz), -math.pi / 2, "teak", "oatmeal_linen")
-    chair(col, (-18.7, -14.1, bz), math.pi / 2, "teak", "oatmeal_linen")
-    olive_tree(col, (-22.4, -14.4, bz), 1.6, 0.28)
+    p.bb("teak", -0.55, -0.4, 0.71, 0.55, 0.4, 0.75)
+    for sx in (-0.48, 0.48):
+        for sy in (-0.33, 0.33):
+            p.bb("teak", sx - 0.025, sy - 0.025, 0, sx + 0.025, sy + 0.025, 0.71)
+    p.build(col, (-16.6, -14.0, bz), bevel=0.005)
+    cane_chair(col, (-17.35, -14.0, bz), math.pi / 2, "teak")
+    cane_chair(col, (-15.85, -14.0, bz), -math.pi / 2, "teak")
+    potted_olive(col, (-18.7, -14.35, bz), 2.3, 0.42)
+    agave_pot(col, (-19.7, -14.2, bz), 0.24)
 
 
 # ----------------------------------------------------------------------------- UNIT B (B_S on L10)
@@ -732,42 +1270,74 @@ def build_unit_B(col, lights, level="L10"):
         p.bb("dark_bronze_metal", -2.04, -13 + k * 0.65 - 0.02, z, -1.96, -13 + k * 0.65 + 0.02, z + ceil)
     p.bb("dark_bronze_metal", -4.6, -10.44, z + 2.2, -2.0, -10.36, z + 2.24)
     p.build(col)
-    # living (UB-01)
-    rug(col, (1.4, -10.8, Z()), 3.4, 2.4)
-    sofa_straight(col, (1.4, -9.15, Z()), 0.0, 2.6)
-    lounge_chair(col, (0.4, -12.2, Z()), math.pi + 0.3, ottoman=False)
-    lounge_chair(col, (2.4, -12.2, Z()), math.pi - 0.3, ottoman=False)
-    block_table(col, (1.4, -10.8, Z()))
+    # ---- living (UB-01): linen sofa with its back to the glass, two cognac chairs facing it, round travertine table,
+    # round walnut dining table with cane chairs under a rattan pendant, walnut sideboard + art on the closet wall,
+    # lit walnut library on the east wall. The UB-01 camera looks into the mirrored B_N copy (glass on the left).
+    rug(col, (2.0, -10.7, Z()), 3.4, 2.6)
+    sofa_straight(col, (2.0, -11.9, Z()), math.pi, 2.6)
+    p = Piece("DECOR_sofa_pillows")
+    for k, x in enumerate((0.95, 1.55, 2.45, 3.05)):
+        p.box(("oatmeal_linen", "bedding_ivory", "terracotta_linen", "oatmeal_linen")[k], (x, -11.97, 0.62), (0.45, 0.15, 0.4))
+    p.build(col, (0, 0, z))
+    lounge_chair(col, (1.3, -9.4, Z()), 0.35, ottoman=False)
+    lounge_chair(col, (2.75, -9.35, Z()), -0.35, ottoman=False)
+    coffee_table_round(col, (2.0, -10.7, Z()), 0.5, 0.38)
+    p = Piece("DECOR_coffee_table_styling")
+    book_stack(p, 1.85, -10.6, 0.38, 2, 0.28, 0.2)
+    bowl(p, 2.2, -10.8, 0.38, 0.13, "white_ceramic")
+    p.build(col, (0, 0, z))
+    potted_olive(col, (4.4, -12.3, Z()), 2.0, 0.3)
     dining = Piece("FURN_dining_round")
     dining.cyl("walnut_millwork", (0, 0, 0.74), 0.6, 0.04, 40)
-    dining.cyl("walnut_millwork", (0, 0, 0.36), 0.12, 0.72, 20)
-    dining.build(col, (6.8, -11.0, Z()))
-    for a in range(4):
-        ang = a * math.pi / 2 + math.pi / 4
-        chair(col, (6.8 + math.cos(ang) * 0.75, -11.0 + math.sin(ang) * 0.75, Z()), ang + math.pi / 2)
-    pendant_drum(col, (6.8, -11.0, Z(ceil - 1.0)), 0.3)
-    # kitchen (UB-02)
-    kitchen_run(col, -4.2, 1.8, -6.36, z, ceil, facing=-1, fridge_left=False)
-    island(col, (-1.2, -7.75, Z()), 0.0, 2.4, 0.9)
+    dining.cyl("walnut_millwork", (0, 0, 0.36), 0.14, 0.72, 20, r2=0.22)
+    bowl(dining, 0, 0, 0.76, 0.16, "white_ceramic")
+    dining.build(col, (6.5, -11.15, Z()), smooth=True)
+    for a_ in range(4):
+        ang = a_ * math.pi / 2 + math.pi / 4
+        cane_chair(col, (6.5 + math.cos(ang) * 0.72, -11.15 + math.sin(ang) * 0.72, Z()), ang - math.pi / 2)
+    rattan_pendant(col, (6.5, -11.15, Z(ceil - 0.95)), 0.3)
+    point_light(lights, "L_B_dining_pendant", (6.5, -11.15, Z(ceil - 1.15)), 35, 0.25)
+    credenza(col, (6.6, -9.06, Z()), 0.0, 1.8, lamp=True)
+    abstract_art(col, (6.6, -9.06, Z(1.7)), 0.0, 1.2, 0.9)
+    bookshelf(col, (8.74 - 0.34, -10.95, Z()), -math.pi / 2, 3.6, ceil - 0.15, 0.34)
+    # ---- kitchen (UB-02): walnut tall unit + white integrated fridge on the left, marble splash with open walnut
+    # shelves and a plaster hood, tall walnut unit on the right, waterfall island with two boucle stools, brass globes
+    kitchen_run(col, -4.2, 1.8, -6.36, z, ceil, facing=-1, fridge_left=False, hood_w=0.9)
+    range_hood(col, (-1.2, -6.36, z), 0.9, ceil - 0.02, 1.75, 0.5)
+    open_shelves(col, -3.9, -2.2, -6.36, z, levels=(1.25, 1.6), depth=0.24)
+    open_shelves(col, -0.2, 1.5, -6.36, z, levels=(1.25,), depth=0.24)
+    p = Piece("FURN_fridge_wall")
+    p.bb("matte_white_lacquer", -5.1, -6.99, 0, -4.2, -6.36, ceil - 0.02)
+    p.bb("walnut_millwork", -5.54, -6.99, 0, -5.1, -6.36, ceil - 0.02)
+    p.bb("brushed_brass", -4.32, -7.02, 0.95, -4.3, -6.99, 1.55)
+    p.bb("brushed_brass", -4.32, -7.02, 0.3, -4.3, -6.99, 0.75)
+    p.build(col, (0, 0, z), bevel=0.004)
+    island(col, (-1.0, -7.85, Z()), 0.0, 2.2, 0.95)
     for k in range(2):
-        stool(col, (-1.7 + k * 1.0, -8.45, Z()), math.pi)
-        pendant_globe(col, (-1.7 + k * 1.0, -7.75, Z(ceil - 0.85)))
-    # study (UB-05)
+        fluted_stool(col, (-1.45 + k * 0.9, -8.62, Z()), math.pi)
+        pendant_globe(col, (-1.5 + k * 1.0, -7.85, Z(ceil - 0.85)), 0.15)
+    p = Piece("DECOR_island_styling")
+    bowl(p, -0.6, -7.8, 0.92, 0.17, "white_ceramic")
+    for k in range(3):
+        p.sphere("art_ochre", (-0.65 + k * 0.06, -7.78 - k * 0.03, 0.99), 0.035)
+    p.build(col, (0, 0, z))
+    # ---- study (UB-05)
     desk(col, (-3.3, -12.5, Z()), math.pi, 1.4)
     chair(col, (-3.3, -11.9, Z()), 0.0, "cognac_leather", "cognac_leather")
-    bookshelf(col, (-4.54, -11.7, Z()), -math.pi / 2, 1.6, 2.2, 0.3)
-    # bedroom (UB-03): headboard on the west (demising) wall
+    bookshelf(col, (-4.54 + 0.3, -11.7, Z()), math.pi / 2, 1.6, 2.2, 0.3, lower=False, leds=False, bays=2)
+    # ---- bedroom (UB-03): headboard on the west (demising) wall
     rug(col, (-6.6, -11.1, Z()), 2.4, 2.0)
-    bed(col, (-8.75, -11.1, Z()), -math.pi / 2, headboard_w=2.8)
+    bed(col, (-8.62, -11.1, Z()), -math.pi / 2, headboard_w=2.8)
     lounge_chair(col, (-5.2, -12.4, Z()), 2.4, ottoman=False)
-    # bath (UB-04)
+    # ---- bath (UB-04)
     wall_tile(col, -8.74, -9.14, -5.66, -6.36, z, 0.0, "limestone_porcelain", "SAN_floor_tile")
-    vanity(col, (-7.6, -6.36, Z()), math.pi, 1.2, double=False)
+    vanity(col, (-7.6, -6.36, Z()), 0.0, 1.2, double=False)
     shower(col, -6.6, -9.14, -5.66, -7.9, z, ceil, glass_side="y1")
     toilet(col, (-8.74, -8.4, Z()), -math.pi / 2)
     washer_dryer(col, (6.0, -6.36, Z()), math.pi)
     curtains(col, -8.7, -12.8, 8.7, -12.8, z, ceil - 0.05)
-    area_light(lights, "L_B_living", (2.4, -10.6, Z(ceil - 0.02)), (6.0, 3.6), 380)
+    area_light(lights, "L_B_living", (2.4, -10.6, Z(ceil - 0.02)), (6.0, 3.6), 420)
+    area_light(lights, "L_B_kitchen", (-1.2, -7.6, Z(ceil - 0.02)), (4.0, 1.6), 160)
     area_light(lights, "L_B_bed", (-6.6, -11.1, Z(ceil - 0.02)), (2.4, 2.4), 110)
     area_light(lights, "L_B_bath", (-7.2, -7.7, Z(ceil - 0.02)), (1.4, 1.4), 45)
 
@@ -821,8 +1391,11 @@ def build_lobby(col, lights):
 
 # ----------------------------------------------------------------------------- FITNESS (AMN-03)
 def build_fitness(col, lights):
+    """AMN-03 (gallery/ref-amn-03.jpg): long room with walnut slat ceiling crossed by linear LED lines, travertine
+    columns, free weights on the west side, treadmills and bikes facing the east windows. The podium keeps its
+    slot windows (EXT-01/07) - the gallery image shows full-height glass, which the exterior design does not have."""
     z = level_z("L2") + 0.15
-    h = 4.0
+    h = level_z("L3") - 0.5 - z          # slat ceiling hangs just below the 0.5 m roof-deck slab (was hidden inside it)
     p = Piece("FLOOR_fitness_rubber")
     p.bb("rubber_floor", 24.5, -15.5, z, 39.5, 7.5, z + 0.02)
     p.build(col)
@@ -830,52 +1403,108 @@ def build_fitness(col, lights):
     for k in range(int(15 / 0.15)):
         x = 24.5 + k * 0.15
         p.bb("walnut_millwork", x, -15.5, z + h - 0.05, x + 0.07, 7.5, z + h)
+    for k in range(7):                                               # linear LED lines across the slats
+        y = -13.0 + k * 3.0
+        p.bb("led_warm", 25.5, y - 0.02, z + h - 0.07, 38.5, y + 0.02, z + h - 0.05)
     p.build(col)
     p = Piece("DECOR_mirror_wall")
     p.bb("mirror", 24.4, -14, z, 24.46, 6, z + 2.6)
     p.build(col)
+    for y in (-10.0, -4.0, 2.0):
+        stone_column(col, 38.7, y, z, h)
+        stone_column(col, 25.3, y, z, h)
     for k in range(5):
-        t = Piece("FURN_treadmill")
-        t.bb("rubber_floor", -0.4, -1.0, 0, 0.4, 1.0, 0.25)
-        t.bb("appliance_steel", -0.42, 0.9, 0, -0.36, 1.0, 1.3)
-        t.bb("appliance_steel", 0.36, 0.9, 0, 0.42, 1.0, 1.3)
-        t.bb("black_glass", -0.4, 0.95, 1.2, 0.4, 1.05, 1.5)
-        t.build(col, (27 + k * 2.2, -12.0, z), math.pi)
-    for k in range(4):
-        b = Piece("FURN_bike")
-        b.bb("black_glass", -0.06, -0.6, 0, 0.06, 0.6, 0.1)
-        b.bb("appliance_steel", -0.04, -0.1, 0, 0.04, 0.0, 0.85)
-        b.bb("rubber_floor", -0.12, -0.2, 0.85, 0.12, 0.08, 0.92)
-        b.bb("appliance_steel", -0.25, 0.45, 1.0, 0.25, 0.5, 1.05)
-        b.build(col, (28 + k * 2.4, -8.5, z), math.pi)
-    area_light(lights, "L_fitness", (32, -4, z + h - 0.1), (14, 20), 900)
+        treadmill(col, (37.2, -8.2 + k * 1.6, z), -math.pi / 2)            # facing the east windows
+    for k in range(3):
+        spin_bike(col, (37.4, -13.4 + k * 1.3, z), -math.pi / 2)
+    power_rack(col, (27.2, -6.5, z), math.pi / 2)
+    power_rack(col, (27.2, -2.0, z), math.pi / 2)
+    dumbbell_rack(col, (25.2, -11.0, z), -math.pi / 2, 3.0)
+    cable_machine(col, (26.2, 3.5, z), math.pi / 2)
+    weight_bench(col, (29.6, -10.8, z), 0.0)
+    weight_bench(col, (30.4, -6.5, z), math.pi / 2)
+    area_light(lights, "L_fitness", (32, -4, z + h - 0.15), (14, 20), 1400)
 
 
 # ----------------------------------------------------------------------------- SKY LOUNGE (AMN-08/09)
 def build_sky_lounge(col, lights):
+    """AMN-08 (gallery/ref-amn-08.jpg): curved Calacatta bar with leather stools in front of a back-lit onyx bottle
+    wall on the walnut-clad lift core, curved walnut canopy with linear pendants, travertine columns, lounge groups of
+    cognac and olive-velvet tub chairs on jute along the north and west glass, sunset to the west."""
     z = level_z("L20") + 0.17
     h = 4.0
-    oy = 3.0
-    p = Piece("FURN_sky_bar")
-    p.bb("dark_bronze_metal", -6, 7.8 + oy - 3, z, 6, 8.6 + oy - 3, z + 1.08)
-    p.bb("calacatta_marble", -6.1, 7.7 + oy - 3, z + 1.08, 6.1, 8.7 + oy - 3, z + 1.14)
-    p.bb("walnut_millwork", -6, 10.2 + oy - 3, z, 6, 10.8 + oy - 3, z + 0.95)
-    p.build(col, bevel=0.01)
-    p = Piece("DECOR_onyx_shelving")
-    p.bb("onyx_backlit", -5, 11.6 + oy - 3, z + 1.0, 5, 11.7 + oy - 3, z + 3.4)
-    for k in range(4):
-        p.bb("dark_bronze_metal", -5, 11.3 + oy - 3, z + 1.3 + k * 0.6, 5, 11.6 + oy - 3, z + 1.33 + k * 0.6)
+    p = Piece("DECOR_core_cladding")                                  # lift core (14 x 9) clad in walnut / travertine
+    p.bb("walnut_millwork", -7, -4.5, z, 7, 4.5, z + h - 0.3)
     p.build(col)
-    for k in range(9):
-        stool(col, (-5 + k * 1.25, 7.2 + oy - 3, z), math.pi, 0.76)
-    for gi, (gx, gy) in enumerate(((-10, -2), (-3, -3), (4, -3), (10.5, -2), (-10, 4.5), (10.5, 4.5))):
-        rug(col, (gx, gy, z), 3.2, 2.6, mat="oatmeal_linen")
-        coffee_table_round(col, (gx, gy, z), 0.45, 0.42)
-        for a in range(3):
-            ang = a * 2 * math.pi / 3 + gi
-            lounge_chair(col, (gx + math.cos(ang) * 1.1, gy + math.sin(ang) * 1.1, z), ang + math.pi / 2, ottoman=False,
-                         leather="olive_velvet" if (a + gi) % 2 else "cognac_leather")
-    area_light(lights, "L_sky_lounge", (0, 3, z + h - 0.1), (26, 14), 1500)
+    # back bar on the core's north face
+    p = Piece("DECOR_onyx_shelving")
+    p.bb("onyx_backlit", -5.2, 4.5, z + 1.0, 4.0, 4.56, z + 3.3)
+    import random
+    rnd = random.Random(20)
+    for k in range(3):
+        zs = z + 1.35 + k * 0.62
+        p.bb("brushed_brass", -5.2, 4.56, zs - 0.02, 4.0, 4.86, zs)
+        x = -5.1
+        while x < 3.9:
+            hb = rnd.uniform(0.22, 0.34)
+            p.cyl(rnd.choice(("bottle_amber", "bottle_amber", "bottle_clear")), (x + 0.04, 4.72, zs + hb / 2), 0.04, hb, 10)
+            x += rnd.uniform(0.1, 0.2)
+    p.bb("travertine_podium", -6.2, 4.5, z, -5.2, 4.7, z + h - 0.3)
+    p.bb("travertine_podium", 4.0, 4.5, z, 5.0, 4.7, z + h - 0.3)
+    p.build(col)
+    p = Piece("FURN_back_counter")
+    p.bb("walnut_millwork", -5.2, 4.56, z, 4.0, 5.2, z + 0.92)
+    p.bb("calacatta_marble", -5.2, 4.56, z + 0.92, 4.0, 5.22, z + 0.95)
+    p.build(col, bevel=0.005)
+    # curved bar: straight run along x, curving north at the east end
+    p = Piece("FURN_sky_bar")
+    def bar_seg(cx, cy, length, ang, nx, ny):
+        """(nx, ny) = unit normal pointing to the bartender side."""
+        obox(p, "calacatta_marble", (cx, cy, z + 0.53), (length, 0.08, 1.06), ang)                       # front panel
+        obox(p, "calacatta_marble", (cx + nx * 0.3, cy + ny * 0.3, z + 1.1), (length, 0.75, 0.06), ang)  # top
+        obox(p, "walnut_millwork", (cx + nx * 0.35, cy + ny * 0.35, z + 0.45), (length, 0.5, 0.9), ang)
+        obox(p, "brushed_brass", (cx - nx * 0.15, cy - ny * 0.15, z + 0.2), (length, 0.04, 0.04), ang)   # foot rail
+    bar_seg(-1.6, 6.6, 6.8, 0.0, 0.0, -1.0)
+    R, cx0, cy0 = 1.4, 1.8, 5.2      # the east end curves back south to the back counter
+    n = 10
+    for i in range(n):
+        a = (math.pi / 2) * (i + 0.5) / n
+        px, py = cx0 + R * math.cos(a), cy0 + R * math.sin(a)
+        bar_seg(px, py, R * (math.pi / 2) / n + 0.02, a + math.pi / 2, -math.cos(a), -math.sin(a))
+    p.build(col, bevel=0.006)
+    for k in range(8):
+        bar_stool(col, (-4.6 + k * 0.82, 7.05, z), 0.0)
+    for k in range(2):
+        a = 0.45 + k * 0.6
+        bar_stool(col, (cx0 + (R + 0.5) * math.cos(a), cy0 + (R + 0.5) * math.sin(a), z), a - math.pi / 2)
+    # curved walnut canopy over the bar + linear pendants
+    p = Piece("DECOR_bar_canopy")
+    p.bb("walnut_millwork", -5.6, 4.5, z + h - 0.75, 1.8, 7.4, z + h - 0.5)
+    p.cyl("walnut_millwork", (1.8, 5.6, z + h - 0.625), 1.8, 0.25, 40)
+    p.bb("led_warm", -5.6, 7.4, z + h - 0.76, 1.8, 7.42, z + h - 0.74)
+    p.build(col, bevel=0.02)
+    for k in range(3):
+        pendant_linear(col, (-4.2 + k * 2.2, 6.3, z + h - 1.35), 0.0, 1.2, 0.6)
+    for (x, y) in ((-9.0, 9.0), (-1.5, 9.0), (8.6, 8.2)):
+        stone_column(col, x, y, z, h, 0.4)
+    # lounge groups
+    groups = ((-11.6, 10.0), (-6.0, 10.4), (0.4, 10.4), (6.2, 10.4), (11.6, 9.8), (-11.6, 3.0), (11.4, 3.0), (-11.6, -3.0), (11.4, -3.0))
+    for gi, (gx, gy) in enumerate(groups):
+        rug(col, (gx, gy, z), 3.0, 2.6, mat="jute_rug")
+        if gi % 2:
+            coffee_table_round(col, (gx, gy, z), 0.45, 0.42)
+        else:
+            block_table(col, (gx, gy, z), 0.0, 1.0, 0.7, 0.4)
+        for a_ in range(4):
+            ang = a_ * math.pi / 2 + math.pi / 4 + gi * 0.2
+            tub_chair(col, (gx + math.cos(ang) * 1.05, gy + math.sin(ang) * 1.05, z), ang - math.pi / 2,
+                      "olive_velvet" if (a_ + gi) % 2 else "cognac_leather")
+        pz = Piece("DECOR_table_styling")
+        book_stack(pz, gx - 0.12, gy, 0.42, 2, 0.26, 0.18)
+        bowl(pz, gx + 0.2, gy + 0.05, 0.42, 0.11, "white_ceramic")
+        pz.build(col, (0, 0, z))
+    area_light(lights, "L_sky_lounge", (0, 8, z + h - 0.1), (26, 7), 1100)
+    area_light(lights, "L_sky_lounge_ends", (0, 0, z + h - 0.1), (28, 12), 500)
     # terrace fire lounge on the L19 roof (south strip)
     tz = level_z("L20") + 0.06
     p = Piece("FURN_fire_table")
@@ -889,25 +1518,50 @@ def build_sky_lounge(col, lights):
 
 # ----------------------------------------------------------------------------- PENTHOUSE great room (PH-01/02)
 def build_penthouse(col, lights, level="L18"):
+    """PH-01 (gallery/ref-ph-01.jpg): book-matched Calacatta fireplace pier on the south glass with lit walnut niches
+    either side, curved boucle sofa + cognac chairs + travertine block table on jute, grand piano by the glass,
+    walnut dining for ten with cane chairs under a linen pendant, sideboard + large abstract, tray ceiling, downlights."""
     z = level_z(level) + 0.17
     ceil = 3.2
+    gy = -8.75                                                      # inside face of the south glass (L18 plate y -9..13)
     p = Piece("DECOR_PH_fireplace_wall")
-    p.bb("calacatta_marble", -2.4, -8.6, z, -2.1, -2.2, z + ceil)
-    p.bb("fire", -2.42, -6.9, z + 0.45, -2.39, -3.9, z + 0.75)
+    p.bb("calacatta_marble", -12.6, gy, z, -9.4, gy + 0.45, z + ceil)
+    p.bb("black_glass", -12.0, gy + 0.44, z + 0.45, -10.0, gy + 0.46, z + 0.85)
+    p.bb("fire", -11.9, gy + 0.43, z + 0.5, -10.1, gy + 0.455, z + 0.62)
+    p.bb("travertine_furniture", -12.6, gy + 0.45, z, -9.4, gy + 0.75, z + 0.06)
     p.build(col)
-    rug(col, (-8.5, -5.4, z), 5.0, 4.0, mat="oatmeal_linen")
-    sofa_curved(col, (-9.2, -3.4, z), 0.0, R=2.0, name="FURN_PH_sofa")
-    lounge_chair(col, (-6.0, -6.6, z), 2.2, ottoman=False)
-    lounge_chair(col, (-7.4, -7.5, z), 2.7, ottoman=False)
-    block_table(col, (-8.8, -5.6, z), 0.0, 1.6, 0.9)
-    dining_set(col, (-11.5, 5.0, z), 0.0, 3.2, 1.1, seats=10)
-    pendant_linear(col, (-11.5, 5.0, z + ceil - 1.0), 0.0, 2.2)
+    bookshelf(col, (-13.05, gy + 0.42, z), math.pi, 0.9, ceil - 0.1, 0.4, lower=True, leds=True, bays=1)
+    bookshelf(col, (-8.95, gy + 0.42, z), math.pi, 0.9, ceil - 0.1, 0.4, lower=True, leds=True, bays=1)
+    rug(col, (-11.0, -5.6, z), 4.6, 3.6)
+    sofa_round(col, (-13.35, -5.7, z), -math.pi / 2, R=1.6, arc=120, name="FURN_PH_sofa")
+    lounge_chair(col, (-9.1, -4.6, z), -1.07, ottoman=False)
+    lounge_chair(col, (-8.7, -6.2, z), -1.77, ottoman=False)
+    block_table(col, (-11.1, -5.7, z), 0.0, 1.3, 0.8, 0.36)
+    p = Piece("DECOR_coffee_table_styling")
+    book_stack(p, -11.3, -5.6, 0.36, 3, 0.3, 0.22)
+    bowl(p, -10.8, -5.8, 0.36, 0.14, "white_ceramic")
+    p.build(col, (0, 0, z))
+    potted_olive(col, (-7.6, -7.9, z), 2.4, 0.38)
+    grand_piano(col, (-15.4, -7.2, z), math.pi * 0.85)
+    dining_cane(col, (-15.0, -3.2, z), math.pi / 2, 3.4, 1.1, seats=10)
+    linen_pendant(col, (-15.0, -3.2, z + ceil - 1.0), math.pi / 2, 1.7)
+    point_light(lights, "L_PH_dining", (-15.0, -3.2, z + ceil - 1.25), 60, 0.4)
+    p = Piece("WALL_PH_gallery")                                      # gallery wall on the west side: sideboard + art
+    p.bb("warm_plaster_walls", -17.9, -1.8, z, -17.45, 3.2, z + ceil)
+    p.build(col)
+    credenza(col, (-17.45, 0.7, z), math.pi / 2, 2.6)
+    abstract_art(col, (-17.45, 0.7, z + 1.85), math.pi / 2, 2.0, 1.3)
     island(col, (-6.0, 8.5, z), 0.0, 4.0, 1.2)
     for k in range(6):
-        stool(col, (-7.7 + k * 0.68, 7.65, z), math.pi)
-    olive_tree(col, (-17.0, -8.0, z), 2.4)
-    curtains(col, -17.8, -8.8, -2.6, -8.8, z, ceil - 0.05)
-    area_light(lights, "L_PH_great_room", (-9, -2, z + ceil - 0.02), (12, 12), 1300)
+        fluted_stool(col, (-7.7 + k * 0.68, 7.65, z), math.pi)
+    p = Piece("DECOR_PH_tray_ceiling")                                # perimeter soffit -> tray ceiling
+    for (a0, b0, a1, b1) in ((-17.9, gy, -7.0, gy + 0.9), (-17.9, gy, -17.0, 4.5)):
+        p.bb("ceiling_white", a0, b0, z + ceil - 0.3, a1, b1, z + ceil - 0.02)
+    p.build(col)
+    downlights(col, -16.6, -7.6, -7.8, 3.6, z + ceil - 0.01, 2.2)
+    curtains(col, -17.8, -8.7, -2.6, -8.7, z, ceil - 0.05)
+    curtains(col, -17.85, -8.6, -17.85, -1.9, z, ceil - 0.05)
+    area_light(lights, "L_PH_great_room", (-11, -3, z + ceil - 0.02), (11, 10), 1300)
 
 
 # ----------------------------------------------------------------------------- instancing to all typical floors
@@ -939,20 +1593,35 @@ def instance_units(src_cols, src_level="L10"):
 
 # ----------------------------------------------------------------------------- reference-image cameras for interiors
 INTERIOR_CAMS = {
-    "UA-01": ((-13.6, -5.6, "L10", 1.55), (-19.5, -11.5, "L10", 1.0), 18),
-    "UA-02": ((-15.0, -10.2, "L10", 1.55), (-18.0, -5.0, "L10", 1.2), 22),
-    "UA-03": ((-9.4, -12.4, "L10", 1.5), (-11.2, -8.8, "L10", 0.9), 20),
-    "UA-04": ((-9.3, -8.3, "L10", 1.55), (-12.4, -6.2, "L10", 1.1), 16),
-    "UA-05": ((-17.2, -3.9, "L10", 1.5), (-20.0, -1.0, "L10", 1.0), 18),
-    "UA-07": ((-11.6, -3.9, "L10", 1.5), (-13.5, -0.5, "L10", 1.1), 18),
-    "UA-08": ((-17.5, -11.0, "L10", 1.55), (-21.5, -14.5, "L10", 1.3), 18),
-    "UB-01": ((7.6, -7.0, "L10", 1.55), (-2.0, -12.0, "L10", 1.1), 14),
-    "UB-02": ((2.8, -11.8, "L10", 1.55), (-2.0, -6.6, "L10", 1.2), 20),
+    # name: ((x, y, level, eye), (target x, y, level, height), lens mm). Composed to match the AI-finished gallery
+    # images (web/gallery/). UA-01 and UB-01 look into the mirrored unit copies (A_SE, B_N) on L10.
+    "UA-01": ((14.2, -7.9, "L10", 1.55), (18.0, -12.3, "L10", 0.95), 20),
+    "UA-02": ((-18.35, -9.0, "L10", 1.45), (-18.35, -4.3, "L10", 1.3), 20),
+    "UA-03": ((-12.55, -9.35, "L10", 1.5), (-9.0, -10.95, "L10", 1.05), 20),
+    "UA-04": ((-10.4, -8.42, "L10", 1.5), (-10.55, -5.7, "L10", 1.2), 14),
+    "UA-05": ((-16.95, -3.95, "L10", 1.5), (-19.9, -0.6, "L10", 1.05), 18),
+    "UA-07": ((-12.75, -3.95, "L10", 1.45), (-12.75, -0.1, "L10", 1.25), 16),
+    "UA-08": ((-16.1, -11.4, "L10", 1.5), (-19.0, -15.3, "L10", 1.25), 18),
+    "UB-01": ((0.4, 7.4, "L10", 1.55), (6.0, 12.0, "L10", 1.0), 18),
+    "UB-02": ((-1.0, -10.75, "L10", 1.5), (-1.0, -6.4, "L10", 1.25), 20),
     "AMN-01": ((-8.5, -15.4, "L1", 1.6), (-6.0, -2.2, "L1", 2.2), 16),
-    "AMN-03": ((38.5, -14.5, "L2", 1.6), (28.0, -4.0, "L2", 1.2), 16),
-    "AMN-08": ((10.5, -4.5, "L20", 1.6), (-2.0, 8.0, "L20", 1.6), 16),
-    "PH-01": ((-3.4, 7.0, "L18", 1.6), (-10.5, -6.0, "L18", 1.1), 16),
+    "AMN-03": ((31.0, -15.1, "L2", 1.6), (31.8, 7.0, "L2", 1.4), 18),
+    "AMN-08": ((6.6, 8.4, "L20", 1.6), (-14.0, 6.4, "L20", 1.3), 16),
+    "PH-01": ((-9.0, 2.6, "L18", 1.6), (-12.0, -8.8, "L18", 1.2), 16),
 }
+
+# lights are not part of the instanced unit collections: the mirrored units seen by UA-01 / UB-01 get copies
+MIRRORED_LIGHTS = {"L_A_": (-1, 1), "L_B_": (1, -1)}
+
+
+def mirror_unit_lights(lights):
+    for ob in list(lights.objects):
+        for prefix, (sx, sy) in MIRRORED_LIGHTS.items():
+            if ob.name.startswith(prefix) and ob.type == "LIGHT":
+                c = ob.copy()
+                c.name = ob.name + "_mirror"
+                c.location = (ob.location.x * sx, ob.location.y * sy, ob.location.z)
+                lights.objects.link(c)
 
 
 def build_interior_cameras():
@@ -981,7 +1650,7 @@ def build_interior_cameras():
             bgi.alpha = 0.5
             bgi.display_depth = "FRONT"
         ob["reference_image"] = shot
-        ob["exposure"] = 1.3              # interiors need ~1.3 EV more than the exteriors (render_views.py)
+        ob["exposure"] = 2.0              # interiors are exposed brighter than the exteriors, as in the gallery images
         col.objects.link(ob)
 
 
@@ -995,6 +1664,8 @@ def build(instance=True):
     cols = {k: coll(f"UNIT_{k}_furniture", icol) for k in ("A", "B")}
     build_unit_A(cols["A"], lights)
     build_unit_B(cols["B"], lights)
+    if instance:
+        mirror_unit_lights(lights)
     for name, fn in (("Lobby", build_lobby), ("Fitness", build_fitness), ("SkyLounge", build_sky_lounge), ("Penthouse", build_penthouse)):
         fn(coll(f"INT_{name}", icol), lights)
     for k, c in cols.items():
