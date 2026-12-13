@@ -78,6 +78,49 @@ Always keep a `CREDITS.md` with every asset's source and licence. You need it fo
 | Cars | BlenderKit free, Sketchfab CC-BY (no logos) |
 | Sky | Poly Haven golden-hour/sunset HDRIs, or the physical Sky Texture already in the scene |
 
+## 3b. Furniture swap: real models instead of the procedural placeholders
+
+The furniture that `build_interiors.py` builds from code is a **placeholder**: right size, right place, right
+colours, but simple shapes. That is the main reason renders still look "3D". Professional studios never model this
+furniture by hand; they drop in detailed library models. The pipeline now does the same automatically:
+
+1. Every placeholder carries a swap kind (`ob["swap"]`, list below).
+2. Put one model file (`.blend`, `.glb`, `.gltf`, `.fbx` or `.obj`) in `assets/models/furniture/<kind>/`.
+3. Re-run `build_all.py`. `asset_swap.swap_furniture()` replaces **every** placeholder of that kind in the
+   building, in all 76 unit copies, at the same position and facing. The model must face **-Y** (front towards
+   the viewer in Blender's Front view, numpad 1); rotate it in its own file if it does not.
+   Models keep their real-world size. Sofas, desks, benches and block tables are scaled to the placeholder's width.
+
+`python blender/fetch_assets.py` already downloads the free Poly Haven models that fit the style:
+`lounge_chair` (oak and leather armchair, recoloured cognac), `lounge_chair_ottoman` (mid-century leather lounge
+chair) and `pendant_globe` (opal glass globe). Most of Poly Haven's other furniture is antique or rustic and does
+not suit the Meridian.
+
+| Kind (folder name) | Where used | Free model to look for (BlenderKit free tier / Sketchfab "Downloadable") |
+|---|---|---|
+| `sofa_curved` | UA-01, PH-01 living | "curved boucle sofa", "Pierre Augustin Rose"-style crescent sofa |
+| `sofa` | UB-01, sky terrace | "linen sofa 3 seater", "Belgian slipcover sofa" |
+| `sofa_sectional` | (spare) | "modular sectional boucle" |
+| `lounge_chair` | living rooms, PH, sky lounge | "safari chair leather", "lounge chair oak leather" |
+| `tub_chair` | sky lounge (36) | "swivel tub chair", "barrel chair velvet" |
+| `dining_chair_cane` | UA-01, UB-01, PH, balcony | "bentwood cane chair", "Thonet 811" style |
+| `counter_stool` / `bar_stool` | kitchens / sky bar | "boucle counter stool", "leather bar stool" |
+| `coffee_table_round` / `coffee_table_block` | living rooms | "travertine coffee table round", "travertine block table" |
+| `bed` | UA-03, UA-05, UB | "upholstered bed linen" (the placeholder includes nightstands and lamps, so pick a bed *set*) |
+| `desk`, `bench` | UA-05, UA-07, UA-03 | "oak writing desk", "leather bench" |
+| `floor_lamp` | UA-01 | "linen floor lamp" |
+| `olive_pot`, `agave_pot` | living rooms, balcony | "olive tree pot", "agave terracotta" (Fab / Megascans plants are best) |
+| `toilet` | baths | "wall hung toilet" |
+| `treadmill`, `spin_bike`, `power_rack`, `weight_bench`, `cable_machine`, `dumbbell_rack` | gym | "treadmill", "spin bike", "power rack" |
+
+**BlenderKit route (fastest):**
+1. Install the BlenderKit add-on (free account).
+2. Search a model, drop it into an empty scene, and turn it to face -Y.
+3. Use *File > Save As* to save it as `assets/models/furniture/<kind>/<name>.blend`.
+
+Check each model's licence. BlenderKit free and Royalty Free are fine for marketing renders; Sketchfab CC-BY needs
+a credit line.
+
 ## 4. Real-world LA data
 
 | Data | Licence | Use |

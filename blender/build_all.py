@@ -70,6 +70,7 @@ def main():
     build_interiors.build(instance=not fast)
     build_background.build(city=not fast)
     asset_swap.swap()             # real palm / olive models from assets/models/, if you downloaded any
+    asset_swap.swap_furniture()   # real furniture models from assets/models/furniture/, if downloaded
     attach_exterior_references()
     sc = bpy.context.scene
     sc["meridian_build"] = {"fast": fast, "dusk": args["dusk"], "seconds": round(time.time() - t0, 1)}

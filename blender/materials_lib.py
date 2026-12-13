@@ -144,6 +144,17 @@ def find_maps(tex_dir, key):
     return maps
 
 
+def _mean_luminance(image):
+    """Average luminance of an image (sampled), used to normalise a scan's detail around 1.0."""
+    try:
+        px = image.pixels[:]
+        step = max(4, (len(px) // 4 // 20000) * 4)
+        vals = [0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2] for i in range(0, len(px) - 3, step)]
+        return max(sum(vals) / len(vals), 0.02)
+    except Exception:                                          # noqa: BLE001
+        return 0.4
+
+
 def apply_scanned(nb, maps, tint=None):
     vec = nb.coords(scale=(1.0 / maps["size_m"],) * 3)
 
@@ -158,10 +169,19 @@ def apply_scanned(nb, maps, tint=None):
         return t
     c = img(maps["color"])
     if tint:
+        # palette-locked: keep the design colour, take only the scan's light/dark detail (weave, grain, creases).
+        # detail = scan luminance / its mean, squeezed to 0.85..1.15, so a dark or patterned scan cannot change the hue
+        mean = _mean_luminance(c.image)
+        bw = nb.node("ShaderNodeRGBToBW")
+        nb.link(c.outputs["Color"], bw.inputs[0])
+        mr = nb.node("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.0, 2.0 * mean
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 0.85, 1.15
+        nb.link(bw.outputs[0], mr.inputs["Value"])
         mix = nb.node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
-        mix.inputs[0].default_value = 0.35
-        nb.link(c.outputs["Color"], mix.inputs[6])
-        mix.inputs[7].default_value = rgba(tint)
+        mix.inputs[0].default_value = 1.0
+        mix.inputs[6].default_value = rgba(tint)
+        nb.link(mr.outputs["Result"], mix.inputs[7])
         nb.link(mix.outputs[2], sock(nb.bsdf, "Base Color"))
     else:
         nb.link(c.outputs["Color"], sock(nb.bsdf, "Base Color"))
@@ -398,7 +418,7 @@ def recipes(pal):
         "rattan_cane": (m_fabric, ("#C6A06C", 140, 0.7, 0.0)),
         "terracotta_pot": (base, ("#B26E4A", 0.85)),
         "piano_mahogany": (m_wood, ("#4E2818", "#6E3A22", 0.6)),
-        "paper_shade_glow": (m_emission, ("#FBF1E2", 1.8)),
+        "paper_shade_glow": (m_emission, ("#F5E3C8", 0.35)),
         "bottle_amber": (base, ("#7A4317", 0.12)),
         "bottle_clear": (base, ("#C9CFC6", 0.08)),
         "agave_leaf": (m_foliage, ("#8BA090",)),
@@ -410,7 +430,11 @@ def recipes(pal):
     }
 
 
-SCANNED_KEYS = ["travertine_podium", "white_oak_floor", "walnut_millwork", "calacatta_marble", "terrazzo_cream",
+# scans whose colour must not override the design palette (fabrics/leather/rug picked by keyword may come in any
+# colour or pattern): only their detail, roughness and normal are used, tinted with the recipe's own colour
+PALETTE_LOCKED = {"oatmeal_boucle", "oatmeal_linen", "jute_rug", "cognac_leather", "warm_plaster_walls"}
+
+SCANNED_KEYS = ["travertine_podium", "white_oak_floor", "walnut_millwork", "terrazzo_cream",
                 "warm_plaster_walls", "oatmeal_boucle", "oatmeal_linen", "jute_rug", "cognac_leather",
                 "limestone_porcelain", "deck_pavers", "asphalt", "concrete_sidewalk", "teak", "white_oak_furniture"]
 
@@ -424,8 +448,9 @@ def build_library(spec, tex_dir=TEX_DIR_DEFAULT):
         if nb is not None:
             maps = find_maps(tex_dir, key) if key in SCANNED_KEYS else None
             if maps:
-                base(nb, args[0] if args else "#888888", 0.5)
-                apply_scanned(nb, maps)
+                colour = args[0] if args and isinstance(args[0], str) and args[0].startswith("#") else "#888888"
+                base(nb, colour, 0.5)
+                apply_scanned(nb, maps, tint=colour if key in PALETTE_LOCKED else None)
                 mat["source"] = "scanned:" + os.path.basename(os.path.dirname(maps["color"]))
             else:
                 fn(nb, *args)

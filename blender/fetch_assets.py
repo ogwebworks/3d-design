@@ -42,7 +42,7 @@ WANTED = {
     "white_oak_furniture": (["oak", "veneer", "wood"], 1.0),
     "walnut_millwork": (["walnut", "dark wood", "veneer"], 1.0),
     "teak": (["teak", "wood planks", "deck"], 2.0),
-    "calacatta_marble": (["marble", "white marble", "calacatta"], 2.0),
+    # calacatta_marble stays procedural: Poly Haven has no white Calacatta slab (its "marble" scans are beige tiles)
     "terrazzo_cream": (["terrazzo"], 1.5),
     "warm_plaster_walls": (["plaster", "painted plaster", "stucco"], 2.0),
     "oatmeal_boucle": (["boucle", "wool", "fabric"], 0.5),
@@ -55,6 +55,14 @@ WANTED = {
 # real plant models -> assets/models/<kind>/ (asset_swap.py instances them at every planned position)
 WANTED_MODELS = {"palm": ["palm", "fan palm", "washingtonia"], "olive": ["olive", "olive tree"]}
 MODELS = os.path.join(ROOT, "assets", "models")
+# real furniture -> assets/models/furniture/<kind>/ (asset_swap.py replaces every placeholder tagged with that kind).
+# Poly Haven's free furniture is mostly antique/rustic; only these match the Meridian's warm-modern look. For the
+# rest (curved boucle sofa, beds, cane dining chairs) use BlenderKit / Sketchfab, see docs/04 "Furniture swap".
+FURNITURE = {
+    "lounge_chair": "modern_arm_chair_01",            # oak frame, leather cushions (recoloured cognac)
+    "lounge_chair_ottoman": "mid_century_lounge_chair",  # UA-07 den reading chair
+    "pendant_globe": "modern_ceiling_lamp_01",        # UB-02 opal globe pendants
+}
 
 # sky-only HDRIs ("puresky": no ground) become the visible sky with real clouds; sunset ones match the golden hour
 HDRI_WORDS = ["puresky", "sunset", "golden", "evening", "clouds", "partly cloudy"]
@@ -117,6 +125,9 @@ def fetch_texture(key, aid, idx, res):
     files = get(f"{API}/files/{aid}")
     out = os.path.join(TEX, key)
     os.makedirs(out, exist_ok=True)
+    for old in os.listdir(out):                    # a different pick replaces the previous scan for this key
+        if old != "meta.json" and not old.startswith(aid + "_"):
+            os.remove(os.path.join(out, old))
     got = {}
     for tag, names in (("diff", ["Diffuse", "diff", "Color"]), ("rough", ["Rough", "rough"]),
                        ("nor_gl", ["nor_gl", "Normal", "nor"])):
@@ -156,6 +167,10 @@ def fetch_model(kind, aid, res):
     return True
 
 
+# hand-checked picks that beat the keyword search (the search found a stained, "weathered" plaster)
+PREFERRED = {"warm_plaster_walls": "white_plaster_02"}
+
+
 def main(argv):
     res = argv[argv.index("--res") + 1] if "--res" in argv else "2k"
     only = argv[argv.index("--only") + 1:] if "--only" in argv else None
@@ -170,7 +185,8 @@ def main(argv):
     for key, (words, _) in WANTED.items():
         if only and key not in only:
             continue
-        aid = forced.get(key) or best(tidx, words, used if key.endswith("furniture") else ())
+        aid = forced.get(key) or (PREFERRED.get(key) if PREFERRED.get(key) in tidx else None) \
+            or best(tidx, words, used if key.endswith("furniture") else ())
         if not aid:
             print(f"  {key:22s} -> no good match (stays procedural)")
             continue
@@ -192,6 +208,12 @@ def main(argv):
             print(f"  model {kind:6s} -> {mid}  ({midx[mid].get('name')})")
             if not listing and fetch_model(kind, mid, res):
                 credits.append(f"- model `{kind}`: Poly Haven **{midx[mid].get('name')}** (CC0) "
+                               f"https://polyhaven.com/a/{mid}")
+        for kind, mid in FURNITURE.items():
+            mid = forced.get(kind) or mid
+            print(f"  furniture {kind:20s} -> {mid}")
+            if not listing and fetch_model(os.path.join("furniture", kind), mid, res):
+                credits.append(f"- furniture `{kind}`: Poly Haven **{midx.get(mid, {}).get('name', mid)}** (CC0) "
                                f"https://polyhaven.com/a/{mid}")
         hidx = index("hdris")
         hid = forced.get("hdri") or best(hidx, HDRI_WORDS)

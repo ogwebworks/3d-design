@@ -136,7 +136,76 @@ def swap(kinds=None):
     return total
 
 
+# ----------------------------------------------------------------------------- furniture
+# Placeholders built by build_interiors.py carry ob["swap"] = <kind>. A model found in assets/models/furniture/<kind>/
+# (any format above; blender/fetch_assets.py downloads the free Poly Haven ones) replaces every placeholder of that
+# kind: same position and facing (models face -Y, like the placeholders), real-world scale. Placeholders inside the
+# instanced unit collections are replaced inside those collections, so all 76 unit copies pick up the model.
+# Material slots whose name contains a key below are re-pointed at the project's material, so the model matches the
+# palette of the gallery images (e.g. black leather -> cognac).
+FURN_DIR = os.path.join(MODEL_DIR, "furniture")
+# extra turn (radians) for models whose front is not -Y (checked in test renders)
+FURN_ROTATE = {"lounge_chair_ottoman": math.pi}
+# kinds whose model is scaled (uniformly) so its width matches the placeholder's: sizes that the plan fixes
+FIT_WIDTH = {"sofa", "sofa_sectional", "coffee_table_block", "desk", "bench"}   # not "bed": it includes nightstands
+FURN_MATERIALS = {
+    "lounge_chair": {"pillow": "cognac_leather"},
+    "pendant_globe": {"glass": "lamp_shade_glow", "globe": "lamp_shade_glow"},
+}
+
+
+def swap_furniture():
+    placeholders = {}
+    for ob in bpy.data.objects:
+        k = ob.get("swap")
+        if k:
+            placeholders.setdefault(k, []).append(ob)
+    total = 0
+    for kind, obs in sorted(placeholders.items()):
+        files = sorted(f for f in glob.glob(os.path.join(FURN_DIR, kind, "**", "*.*"), recursive=True)
+                       if f.lower().endswith(EXTS))
+        if not files:
+            continue
+        col, h = _model_collection(f"furn_{kind}", files[0], 0)
+        if col is None:
+            print(f"[asset_swap] furniture {kind}: no meshes in {files[0]}")
+            continue
+        for o in col.all_objects:
+            if o.type != "MESH":
+                continue
+            for slot in o.material_slots:
+                for key, mat in FURN_MATERIALS.get(kind, {}).items():
+                    if slot.material and key in slot.material.name.lower() and ("M_" + mat) in bpy.data.materials:
+                        slot.material = bpy.data.materials["M_" + mat]
+        mw = 1.0
+        if kind in FIT_WIDTH:
+            pts = [o.matrix_world @ Vector(c) for o in col.all_objects if o.type == "MESH" for c in o.bound_box]
+            mw = max(max(p.x for p in pts) - min(p.x for p in pts), 1e-3)
+        for ob in obs:
+            e = bpy.data.objects.new(ob.name.replace("FURN_", "MODEL_").replace("LIGHT_", "MODEL_"), None)
+            e.instance_type = "COLLECTION"
+            e.instance_collection = col
+            e.matrix_world = ob.matrix_world.copy()
+            if kind in FIT_WIDTH and "swap_dims" in ob:
+                f = float(ob["swap_dims"][0]) / mw
+                e.scale = (e.scale[0] * f, e.scale[1] * f, e.scale[2] * f)
+            if kind in FURN_ROTATE:
+                e.rotation_euler.z += FURN_ROTATE[kind]
+            if "swap_top" in ob:                         # hanging fixture: keep its top at the ceiling point
+                e.location.z += float(ob["swap_top"]) - h
+            for c in ob.users_collection:
+                c.objects.link(e)
+            bpy.data.objects.remove(ob, do_unlink=True)
+            total += 1
+        print(f"[asset_swap] furniture {kind}: {len(obs)} placeholders -> {col.get('source_file')}")
+    lib = bpy.data.collections.get("ASSET_LIBRARY")
+    if lib is not None and lib.name in bpy.context.view_layer.layer_collection.children:
+        bpy.context.view_layer.layer_collection.children[lib.name].exclude = True
+    return total
+
+
 if __name__ == "__main__":
     swap()
+    swap_furniture()
     if bpy.data.filepath:
         bpy.ops.wm.save_mainfile()

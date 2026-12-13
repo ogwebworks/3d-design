@@ -197,7 +197,9 @@ def lounge_chair(col, loc, rot=0, ottoman=True, leather="cognac_leather"):
         p.bb(leather, -0.3, -0.95, 0.2, 0.3, -0.55, 0.4)
         for sx in (-0.26, 0.26):
             p.bb("walnut_millwork", sx - 0.02, -0.92, 0.0, sx + 0.02, -0.58, 0.2)
-    return p.build(col, loc, rot, bevel=0.03)
+    ob = p.build(col, loc, rot, bevel=0.03)
+    ob["swap"] = "lounge_chair_ottoman" if ottoman else "lounge_chair"   # asset_swap.py: real model if downloaded
+    return ob
 
 
 def coffee_table_round(col, loc, r=0.55, h=0.38, mat="travertine_furniture"):
@@ -318,7 +320,9 @@ def pendant_globe(col, loc, r=0.13, drop=0.9):
     p.cyl("brushed_brass", (0, 0, drop / 2), 0.004, drop, 6)
     p.sphere("lamp_shade_glow", (0, 0, 0), r)
     p.cyl("brushed_brass", (0, 0, r * 0.6), r * 0.7, 0.08, 24, r2=0.02)
-    return p.build(col, loc, smooth=True)
+    ob = p.build(col, loc, smooth=True)
+    ob["swap"], ob["swap_top"] = "pendant_globe", drop    # real model hangs from the same ceiling point
+    return ob
 
 
 def olive_tree(col, loc, h=2.2, pot_r=0.32):
@@ -1061,7 +1065,40 @@ def wall(col_part, x0, y0, x1, y1, z0, h, doors=(), t=0.12, mat="warm_plaster_wa
     return p.build(col_part)
 
 
-FILL = 1.8      # interior fill-light multiplier (the AI-finished gallery images are bright and evenly lit)
+# ----------------------------------------------------------------------------- real-model swap tags
+# Every placeholder below is tagged ob["swap"] = <kind>. Drop a real model (BlenderKit, Sketchfab, Poly Haven,
+# a manufacturer's file...) into assets/models/furniture/<kind>/ and asset_swap.swap_furniture() replaces every
+# placeholder of that kind in the whole building (see docs/04, "Furniture swap"). ob["swap_dims"] keeps the
+# placeholder's size so models can be fitted to it.
+SWAP_KINDS = {
+    "sectional_L": "sofa_sectional", "sofa_straight": "sofa", "sofa_curved": "sofa_curved", "sofa_round": "sofa_curved",
+    "coffee_table_round": "coffee_table_round", "block_table": "coffee_table_block", "chair": "dining_chair",
+    "cane_chair": "dining_chair_cane", "bed": "bed", "bench": "bench", "fluted_stool": "counter_stool",
+    "bar_stool": "bar_stool", "tub_chair": "tub_chair", "floor_lamp": "floor_lamp", "potted_olive": "olive_pot",
+    "agave_pot": "agave_pot", "desk": "desk", "toilet": "toilet", "treadmill": "treadmill", "spin_bike": "spin_bike",
+    "power_rack": "power_rack", "weight_bench": "weight_bench", "cable_machine": "cable_machine",
+    "dumbbell_rack": "dumbbell_rack",
+}
+
+
+def _tagged(fn, kind):
+    def wrapper(*a, **k):
+        ob = fn(*a, **k)
+        if ob is not None and hasattr(ob, "keys") and "swap" not in ob:
+            ob["swap"] = kind
+            if ob.type == "MESH" and len(ob.data.vertices):
+                vs = [v.co for v in ob.data.vertices]
+                ob["swap_dims"] = [max(c[i] for c in vs) - min(c[i] for c in vs) for i in range(3)]
+        return ob
+    wrapper.__name__, wrapper.__doc__ = fn.__name__, fn.__doc__
+    return wrapper
+
+
+for _fn, _kind in SWAP_KINDS.items():
+    globals()[_fn] = _tagged(globals()[_fn], _kind)
+
+
+FILL = 2.5      # interior fill-light multiplier (the AI-finished gallery images are bright and evenly lit)
 
 
 def area_light(col, name, loc, size, energy, color=WARM, shape="RECTANGLE"):
